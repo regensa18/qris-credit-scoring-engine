@@ -134,6 +134,49 @@ A file that cannot be assessed returns, for example:
 A `not_assessed` merchant is deliberately not given a low score. A merchant who was never
 assessed is not the same as one assessed and found risky.
 
+## HTTP API
+
+The same pipeline is available over HTTP for the demo front end (`fe_credit_scoring_engine`).
+The API is stateless: nothing is stored.
+
+```bash
+make install        # once: creates venv/ and installs requirements
+make api            # http://localhost:8000, interactive docs at http://localhost:8000/docs
+make test
+```
+
+Without `make`, from the repository root (Windows: `venv\Scripts\...`):
+
+```bash
+python -m venv venv && venv/bin/pip install -r requirements.txt
+venv/bin/uvicorn adapters.http.app:app --reload --port 8000
+```
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/v1/health` | Liveness: `{"status": "ok", "engine": "rule_based_v1"}` |
+| `GET /api/v1/rules` | Active rules, weights, limits and decision thresholds from `config.json` |
+| `POST /api/v1/assessments` | Assess one merchant: `multipart/form-data` with `file` (CSV), optional `as_of` (`YYYY-MM-DD`, default today), `years_operated`, `location` |
+
+```bash
+curl -F file=@tests/fixtures/SYN-steady-warung_sembako-UMI-1.csv -F as_of=2025-12-31 \
+     http://localhost:8000/api/v1/assessments
+```
+
+The response carries the same score, decision and Bahasa Indonesia explanations as the CLI,
+under `rules` instead of `explanations`, and adds each rule's `max_points` and
+`blocks_approval`, the `as_of` used and a `scoring` block (`best_possible` and the thresholds)
+so a client can draw how the score was built (TD-015). A file that cannot be assessed returns
+**200** with `decision: "not_assessed"` and a `reason`; HTTP errors are only for request
+problems: 400 bad `as_of`, 413 over 10 MB, 415 not a CSV, 422 no file (TD-014).
+
+| Environment variable | Default |
+|---|---|
+| `PORT` (Makefile only) | `8000` |
+| `CORS_ORIGINS` | `http://localhost:5173` (comma-separated) |
+| `ENGINE_CONFIG` | `<repo>/config.json` |
+| `MAX_UPLOAD_BYTES` | `10485760` (10 MB) |
+
 ## Decisions
 
 | Decision | Meaning |
@@ -204,15 +247,17 @@ That separation is what makes the reasoning engine replaceable.
 ```
 domain/        models, ports (interfaces), scoring, the assess use case, errors
 adapters/
+  http/        FastAPI HTTP API (inbound adapter)
   input/       CSV reader
   validation/  basic validator
   features/    statistical feature extractor
   reasoning/   rule engine, one file per rule, Bahasa Indonesia messages
-  output/      JSON writer
+  output/      JSON writer (CLI), dict output (HTTP API)
 config/        config loader
 docs/          PRD and technical decisions
 tests/         unit tests, end-to-end tests and synthetic fixtures
 main.py        composition root and command-line interface
+Makefile       install, api, test
 ```
 
 More detail: [`docs/PRD.md`](docs/PRD.md) and [`docs/TECHNICAL_DECISIONS.md`](docs/TECHNICAL_DECISIONS.md).
@@ -238,10 +283,13 @@ merchants, transactions or proprietary schemas.
   in the code, not in the config.
 - One merchant per file. The merchant profile is currently a placeholder and no rule uses it.
 - CSV input only.
+- The HTTP API is stateless and has no authentication; it is meant for local demos only.
 
 ## Roadmap
 
-Planned for later phases: persistent storage of results, an HTTP API, CI, Docker, additional
+Done: a stateless HTTP API (see "HTTP API" above).
+
+Planned for later phases: persistent storage of results, CI, Docker, additional
 input formats (Excel, PDF), and a neurosymbolic reasoning engine as a replacement for the rule
 engine.
 
