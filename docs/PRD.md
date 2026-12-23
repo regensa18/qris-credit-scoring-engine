@@ -46,6 +46,8 @@ synthetic data as a stand-in for real merchant transactions.
 - Producing a numeric score (0 to 100), a decision (`eligible` / `manual_review` /
   `not_eligible` / `not_assessed`), and a per-rule explanation in Bahasa Indonesia.
 - Rule weights and thresholds configurable via a single external config file, not hardcoded.
+- A stateless HTTP API over the same pipeline (`GET /api/v1/health`, `GET /api/v1/rules`,
+  `POST /api/v1/assessments`) for the demo front end, see TD-013 to TD-016.
 
 ### Explicitly out of scope (for this PoC)
 - Real merchant data of any kind, synthetic data only, by design (see the generator
@@ -63,8 +65,9 @@ synthetic data as a stand-in for real merchant transactions.
 - Special handling of event-based merchants (e.g. bazaar vendors). They are flagged by the gap
   rule and sent to manual review, but not assessed on their own terms.
 - A holiday calendar. A Lebaran closure is indistinguishable from any other closure.
-- Persistent storage of results, an HTTP API or UI, CI/CD, and input formats other than CSV.
-  These are planned for a later phase.
+- Persistent storage of results, CI/CD, and input formats other than CSV. These are planned
+  for a later phase. The web UI is a separate project (`fe_credit_scoring_engine`) that
+  consumes the HTTP API.
 
 ## Success criteria
 

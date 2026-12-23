@@ -239,3 +239,86 @@ raises, as an operator error.
 produces a score.
 
 **Consequences:** User-facing reason strings live in the adapters.
+---
+
+## TD-013: HTTP API as a stateless inbound adapter (FastAPI)
+
+**Context:** A web front end (the separate `fe_credit_scoring_engine` project) needs to run the
+engine from a browser. Until now the CLI (`main.py`) was the only entry point. The companion
+generator project gets its own API; the two services are deliberately independent.
+
+**Decision:** Add an inbound adapter in `adapters/http/` built with FastAPI and served by
+uvicorn. It reuses `main.build_pipeline()` and calls `domain.assess.assess_merchant`
+unchanged. Endpoints, all under `/api/v1`:
+
+| Method & path | Purpose |
+|---|---|
+| `GET /health` | liveness |
+| `GET /rules` | active rules, weights, limits and decision thresholds, read from `config.json` |
+| `POST /assessments` | `multipart/form-data`: `file` (CSV, required), `as_of` (optional, default today, as TD-011 asks of an API), `years_operated` and `location` (optional) |
+
+The upload goes straight to `CsvInput.parse` as an in-memory `BytesIO` (pandas reads
+file-like objects), so no temp files are written. The optional profile fields are applied by
+`ProfileOverridingInput`, a small wrapper around the input port inside the HTTP adapter; no
+rule uses them yet. The API is **stateless**: nothing is stored, and persistence stays on the
+roadmap (the SQLite adapter is not wired in). The browser relays data between the services:
+it downloads the CSV from the generator API and uploads it here. The engine never calls the
+generator.
+
+**Consequences:** The domain, the rules and the CLI are untouched; the HTTP adapter is just
+another composition of the same ports, which is what TD-001 promised. FastAPI also gives
+OpenAPI docs at `/docs`, which serve as the contract for the front end.
+
+---
+
+## TD-014: `not_assessed` is HTTP 200; HTTP errors are only for transport problems
+
+**Decision:** A file that cannot be assessed (too few transactions, missing columns, bad
+values) returns **200** with `decision: "not_assessed"`, `score: null` and a Bahasa Indonesia
+`reason`. HTTP errors are reserved for problems with the request itself: 400 for a malformed
+`as_of`, 413 for an upload over 10 MB, 415 for a non-CSV upload, and 422 (FastAPI's standard
+validation error) when the `file` field is missing.
+
+**Reasoning:** This extends TD-004 and TD-012 to HTTP. "This merchant cannot be assessed" is a
+valid answer from the engine, not a failure of the call, and a client should render it like
+any other decision rather than through an error path.
+
+---
+
+## TD-015: `DictOutput` exposes `max_points` and `blocks_approval`
+
+**Context:** The front end explains the score visually, with a waterfall from the neutral
+midpoint to the final score. To do that it needs each rule's best case, which `JsonOutput`
+does not print.
+
+**Decision:** Add `adapters/output/dict_output.py`, an `OutputPort` implementation used only by
+the HTTP adapter. It returns a dict with each rule's `points`, `max_points` and
+`blocks_approval`. The response also carries `scoring.best_possible` (the sum of `max_points`
+over applicable rules) and the thresholds. A client then reproduces the score exactly as
+`domain/scoring.py` computes it: `score = 100 × (total + best) / (2 × best)`. In other words, the
+waterfall starts at 50 and each applicable rule moves it by `points × 50 / best`. A test checks
+this identity.
+
+**Consequences:** The CLI output (`JsonOutput`) is unchanged. The HTTP response uses the key
+`rules` where the CLI uses `explanations`.
+
+---
+
+## TD-016: Running the server: native venv + uvicorn, a Makefile, env vars
+
+**Decision:**
+- Run natively in the repo's `venv/` with uvicorn, from the repository root (so `domain`,
+  `adapters` and `config.json` resolve). No Docker in this phase: a local proof of concept
+  gains nothing from it yet, and native runs keep debugging simple. Docker stays on the roadmap.
+- A `Makefile` wraps the commands: `make install` (create venv + install), `make api`
+  (uvicorn with auto-reload), `make test`. The raw commands are in the README for users
+  without `make`. `VENV=… make …` points it at a different venv.
+- Configuration comes from environment variables with local defaults, with no `.env`
+  tooling: `PORT` (8000), `CORS_ORIGINS` (`http://localhost:5173`, comma-separated),
+  `ENGINE_CONFIG` (`<repo>/config.json`), `MAX_UPLOAD_BYTES` (10 MB). See
+  `adapters/http/settings.py`.
+- Fixed local ports by convention: engine 8000, generator API 8001, front end 5173. The
+  services do not depend on each other, so start order does not matter.
+
+**Consequences:** `python main.py …` keeps working next to the API. Running everything
+locally takes one terminal per service until the front end adds a combined `make dev`.
