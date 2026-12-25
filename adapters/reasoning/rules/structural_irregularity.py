@@ -17,9 +17,13 @@ def evaluate(features: Features, params: dict) -> RuleResult:
     if passed:
         weight = params["weight_if_passed"]
         text = messages.irregularity_passed(share, limit, longest, max_longest)
+        merchant = messages.irregularity_passed_merchant(share, limit, longest, max_longest)
     else:
         weight = params["weight_if_failed"]
-        text = messages.irregularity_failed(share, limit, longest, max_longest, share_bad, longest_bad)
+        args = (share, limit, longest, max_longest, share_bad, longest_bad)
+        text = messages.irregularity_failed(*args)
+        merchant = messages.irregularity_failed_merchant(*args)
 
     return RuleResult(rule_name=RULE_NAME, passed=passed, contribution=weight,
-                      explanation=text, max_points=params["weight_if_passed"])
+                      explanation=text, merchant_explanation=merchant,
+                      max_points=params["weight_if_passed"])

@@ -30,7 +30,7 @@ app.add_middleware(
 
 # Built once at startup, exactly as the CLI composition root does.
 PIPELINE = build_pipeline(str(settings.ENGINE_CONFIG))
-PIPELINE["output"] = DictOutput()
+PIPELINE["output"] = DictOutput(scale_max=PIPELINE["scoring_cfg"]["scale_max"])
 
 
 class ProfileOverridingInput:

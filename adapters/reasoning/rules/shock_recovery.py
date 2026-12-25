@@ -8,6 +8,7 @@ def evaluate(features: Features, params: dict) -> RuleResult:
         return RuleResult(
             rule_name=RULE_NAME, passed=True, contribution=0,
             explanation=messages.shock_not_applicable(),
+            merchant_explanation=messages.shock_not_applicable_merchant(),
             applicable=False, max_points=0,
         )
 
@@ -22,12 +23,14 @@ def evaluate(features: Features, params: dict) -> RuleResult:
     if passed:
         weight = params["weight_if_passed"]
         text = messages.shock_recovery_passed(features.shock_count, ratio)
+        merchant = messages.shock_recovery_passed_merchant(features.shock_count, ratio)
     else:
         weight = params["weight_if_failed"]
-        text = messages.shock_recovery_failed(
-            features.shock_count, max_shocks, ratio, min_ratio, too_many, low_recovery)
+        args = (features.shock_count, max_shocks, ratio, min_ratio, too_many, low_recovery)
+        text = messages.shock_recovery_failed(*args)
+        merchant = messages.shock_recovery_failed_merchant(*args)
 
     return RuleResult(
         rule_name=RULE_NAME, passed=passed, contribution=weight,
-        explanation=text, max_points=params["weight_if_passed"],
+        explanation=text, merchant_explanation=merchant, max_points=params["weight_if_passed"],
     )

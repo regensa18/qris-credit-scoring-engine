@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 Decision = Literal["eligible", "manual_review", "not_eligible", "not_assessed"]
 
@@ -30,6 +30,12 @@ class RulesResponse(BaseModel):
     scoring: ScoringConfig
 
 
+class Explanation(BaseModel):
+    """The same finding in two points of view, both in Bahasa Indonesia (TD-017)."""
+    loan_officer: str = Field(description="For the BPR loan officer: measured values and limits.")
+    merchant: str = Field(description="For the merchant: plain words, no limits, a tip when a rule fails.")
+
+
 class RuleOutcome(BaseModel):
     rule: str
     applicable: bool
@@ -37,7 +43,7 @@ class RuleOutcome(BaseModel):
     points: int
     max_points: int
     blocks_approval: bool
-    explanation: str
+    explanation: Explanation
 
 
 class AssessmentScoring(ScoringConfig):
@@ -51,6 +57,7 @@ class Assessment(BaseModel):
     score: int | None
     decision: Decision
     reason: str | None
+    summary: Explanation
     approval_blocked_by: list[str]
     rules: list[RuleOutcome]
     scoring: AssessmentScoring
