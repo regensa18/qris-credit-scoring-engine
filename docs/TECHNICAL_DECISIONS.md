@@ -323,6 +323,9 @@ this identity.
 **Consequences:** `python main.py …` keeps working next to the API. Running everything
 locally takes one terminal per service until the front end adds a combined `make dev`.
 
+**Update:** the "no Docker" part is superseded by TD-019. The native venv workflow stays the
+way to develop; Docker is the way to run the API as a packaged service.
+
 ---
 
 ## TD-017: Two audiences for explanations (loan officer and merchant)
@@ -352,3 +355,49 @@ result as well, so the result can be discussed with them and they know what to i
 **Consequences:** `explanation` changed from a string to an object, which is a breaking change
 for HTTP clients. The front end must read `explanation.loan_officer` (or `.merchant`). The CLI
 output (`JsonOutput`) is unchanged.
+
+---
+
+## TD-018: CI on GitHub Actions
+
+**Context:** The repository had no automated checks. Dockerizing the API meant changing the
+dependency list, which is easy to break without noticing.
+
+**Decision:**
+- `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`.
+- **test job:** Ubuntu, Python 3.14 (the version used locally), pip cache, installs
+  `requirements-dev.txt` and runs `python -m pytest -q` from the repository root (tests read
+  `config.json` by a relative path).
+- **docker job** (`needs: test`): builds the image, polls `GET /api/v1/health` for up to 30
+  seconds and prints the container logs if it never answers, then posts a fixture to
+  `POST /api/v1/assessments` and checks for `"decision":"eligible"`. This proves that scoring
+  works inside the container, not only that it starts.
+- CI was set up before the Dockerfile, so the dependency split (TD-019) was checked by tests on
+  Linux first.
+
+**Consequences:** A broken test or image fails the pull request. Images are built in CI but not
+pushed to a registry; that waits until there is somewhere to deploy them.
+
+---
+
+## TD-019: Docker image for the HTTP API
+
+**Context:** TD-016 kept Docker out of the first phase. It is now added so that the engine, and
+later the generator and the front end, can run as packaged services and be started together.
+
+**Decision:**
+- **Dependencies split:** `requirements.txt` holds only the runtime packages (FastAPI, uvicorn,
+  python-multipart, pydantic, pandas, numpy). `requirements-dev.txt` includes it and adds pytest
+  and httpx. The notebook and plotting packages were dropped from the engine, because nothing in
+  it imports them.
+- **Image:** `python:3.14-slim`; dependencies are installed before the code is copied, so a
+  code change does not reinstall them; only `config.json`, `main.py`, `config/`, `domain/` and
+  `adapters/` are copied (`.dockerignore` keeps out venvs, tests, docs and git data).
+- **Runtime:** uvicorn on `0.0.0.0:8000` without `--reload`, as a non-root user (uid 10001).
+  The `HEALTHCHECK` calls `/api/v1/health` with Python's `urllib`, because the slim image has no
+  `curl`. Configuration uses the same environment variables as TD-016.
+
+**Consequences:** The image is a few hundred MB, mostly pandas and numpy. Local development
+still uses the native venv. Next: images for the generator (port 8001) and the front end (nginx
+serving the build and forwarding `/engine-api` and `/generator-api`), plus a `docker compose`
+file to start all three.
