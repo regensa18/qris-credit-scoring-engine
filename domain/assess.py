@@ -13,7 +13,8 @@ def assess_merchant(source, *, input_port, validator, extractor, engine,
 
     validation = validator.validate(transactions)
     if not validation.passed:
-        return output.format_not_assessed(profile.merchant_id, validation.reason)
+        return output.format_not_assessed(profile.merchant_id, validation.reason,
+                                          validation.merchant_reason)
 
     features = extractor.extract(transactions, as_of)
     results = engine.evaluate(features, profile)

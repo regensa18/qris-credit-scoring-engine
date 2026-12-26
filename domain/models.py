@@ -22,6 +22,7 @@ class MerchantProfile:
 class ValidationResult:
     passed: bool
     reason: str=""
+    merchant_reason: str=""   # the same reason in plain words for the merchant (TD-017)
 
 @dataclass
 class Features:
@@ -55,6 +56,7 @@ class RuleResult:
     applicable: bool = True    # False = rule doesn't apply to this merchant (e.g. no shock)
     max_points: int = 0        # best case for this rule; 0 when not applicable
     blocks_approval: bool = False
+    merchant_explanation: str = ""   # `explanation` in plain words for the merchant (TD-017)
 
 @dataclass
 class ScoreResult:

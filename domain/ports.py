@@ -25,5 +25,5 @@ class OutputPort(Protocol):
     def format(self, merchant_id: str, results: list[RuleResult]) -> dict:
         ...
 
-    def format_not_assessed(self, merchant_id: str, reason: str) -> dict:
+    def format_not_assessed(self, merchant_id: str, reason: str, merchant_reason: str = "") -> dict:
         ...
