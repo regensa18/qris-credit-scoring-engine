@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"   # same as your local .venv
+          cache: pip               # reuses downloads between runs
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: python -m pytest -q
+        
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t qris-engine:ci .
+
+      - name: Start container
+        run: docker run -d --name engine -p 8000:8000 qris-engine:ci
+
+      - name: Wait until healthy
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8000/api/v1/health && exit 0
+            sleep 1
+          done
+          docker logs engine
+          exit 1
+
+      - name: Score a fixture through the container
+        run: |
+          curl -fsS -F file=@tests/fixtures/SYN-steady-warung_sembako-UMI-1.csv -F as_of=2025-12-31 \
+            http://localhost:8000/api/v1/assessments | tee out.json
+          grep -q '"decision":"eligible"' out.json
+  

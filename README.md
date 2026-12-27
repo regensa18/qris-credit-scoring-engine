@@ -1,5 +1,7 @@
 # QRIS Credit Scoring Engine
 
+[![CI](https://github.com/regensa18/qris-credit-scoring-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/regensa18/qris-credit-scoring-engine/actions/workflows/ci.yml)
+
 A rule-based, explainable credit eligibility engine for Indonesian MSMEs. It reads a merchant's
 QRIS transaction history from a CSV file and returns a score from 0 to 100, a decision, and a
 per-rule explanation in Bahasa Indonesia.
@@ -29,10 +31,13 @@ cd qris-credit-scoring-engine
 
 python -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
 python main.py tests/fixtures/SYN-seasonal-fried_chicken_stall-UMI-6.csv --as-of 2025-12-31
 ```
+
+`requirements.txt` holds only what the engine needs at runtime (it is what the Docker image
+installs); `requirements-dev.txt` adds the test tools on top of it.
 
 Run the tests:
 
@@ -140,7 +145,7 @@ The same pipeline is available over HTTP for the demo front end (`fe_credit_scor
 The API is stateless: nothing is stored.
 
 ```bash
-make install        # once: creates venv/ and installs requirements
+make install        # once: creates venv/ and installs requirements-dev.txt
 make api            # http://localhost:8000, interactive docs at http://localhost:8000/docs
 make test
 ```
@@ -148,7 +153,7 @@ make test
 Without `make`, from the repository root (Windows: `venv\Scripts\...`):
 
 ```bash
-python -m venv venv && venv/bin/pip install -r requirements.txt
+python -m venv venv && venv/bin/pip install -r requirements-dev.txt
 venv/bin/uvicorn adapters.http.app:app --reload --port 8000
 ```
 
@@ -188,6 +193,30 @@ Indonesia for the business owner, with a practical tip when a rule fails:
 | `CORS_ORIGINS` | `http://localhost:5173` (comma-separated) |
 | `ENGINE_CONFIG` | `<repo>/config.json` |
 | `MAX_UPLOAD_BYTES` | `10485760` (10 MB) |
+
+## Docker
+
+The HTTP API also runs as a container (TD-019). It needs Docker; on Windows, Docker Desktop
+must be running (it uses WSL2).
+
+```bash
+docker build -t qris-engine .
+docker run --rm -p 8000:8000 qris-engine        # http://localhost:8000/docs
+```
+
+The image installs only `requirements.txt`, runs uvicorn on port 8000 as a non-root user
+without auto-reload, and reports its health from `GET /api/v1/health` (`docker ps` shows
+`(healthy)`). The same environment variables apply, for example
+`docker run -e CORS_ORIGINS=http://localhost:5173 ...`.
+
+## Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`, TD-018) runs on every pull request and on pushes
+to `main`:
+
+1. **test**: installs `requirements-dev.txt` on Ubuntu with Python 3.14 and runs `pytest`.
+2. **docker**: only after the tests pass; builds the image, waits for the health check, then
+   scores a fixture through the running container and checks the decision.
 
 ## Decisions
 
@@ -270,6 +299,10 @@ docs/          PRD and technical decisions
 tests/         unit tests, end-to-end tests and synthetic fixtures
 main.py        composition root and command-line interface
 Makefile       install, api, test
+Dockerfile     container image for the HTTP API
+.github/       CI workflow (tests, then image build and smoke test)
+requirements.txt      runtime dependencies (used by the image)
+requirements-dev.txt  runtime + test dependencies
 ```
 
 More detail: [`docs/PRD.md`](docs/PRD.md) and [`docs/TECHNICAL_DECISIONS.md`](docs/TECHNICAL_DECISIONS.md).
@@ -299,11 +332,12 @@ merchants, transactions or proprietary schemas.
 
 ## Roadmap
 
-Done: a stateless HTTP API (see "HTTP API" above).
+Done: a stateless HTTP API (see "HTTP API" above), CI on GitHub Actions, and a Docker image
+for the API.
 
-Planned for later phases: persistent storage of results, CI, Docker, additional
-input formats (Excel, PDF), and a neurosymbolic reasoning engine as a replacement for the rule
-engine.
+Planned for later phases: Docker images for the generator and the front end with a combined
+`docker compose` setup, persistent storage of results, additional input formats (Excel, PDF),
+and a neurosymbolic reasoning engine as a replacement for the rule engine.
 
 ## Disclaimer
 
