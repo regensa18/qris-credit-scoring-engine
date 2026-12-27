@@ -10,5 +10,6 @@ def evaluate(features: Features, params: dict) -> RuleResult:
     return RuleResult(
         rule_name=RULE_NAME, passed=passed, contribution=0,
         explanation=messages.recent_activity(passed, days, limit),
+        merchant_explanation=messages.recent_activity_merchant(passed, days, limit),
         max_points=0, blocks_approval=not passed,
     )

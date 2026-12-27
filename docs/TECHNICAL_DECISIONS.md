@@ -322,3 +322,33 @@ this identity.
 
 **Consequences:** `python main.py …` keeps working next to the API. Running everything
 locally takes one terminal per service until the front end adds a combined `make dev`.
+
+---
+
+## TD-017: Two audiences for explanations (loan officer and merchant)
+
+**Context:** The explanations were written for a BPR loan officer: measured values, limits and
+terms such as "fluktuasi di luar pola tren". The merchant being assessed should understand the
+result as well, so the result can be discussed with them and they know what to improve.
+
+**Decision:**
+- In the HTTP response, each rule's `explanation` and a new top-level `summary` are objects
+  `{loan_officer, merchant}`. The score and the decision are unchanged. `not_assessed` results
+  also get a `summary`. The loan officer's text equals `reason`, and the merchant gets a plain
+  version from the validator (`ValidationResult.merchant_reason`), or a generic line when the
+  CSV itself could not be read (that is a file problem, not a business problem).
+- The domain keeps `RuleResult.explanation` as the loan officer's text and adds
+  `merchant_explanation`. Both are written by the rule, from `messages.py`, where each merchant
+  function sits under its loan-officer counterpart with the same arguments.
+  `adapters/reasoning/summary.py` puts the result as a whole into words.
+- Merchant writing rules: "Anda" voice, short sentences, no jargon (CV, residual, RRN,
+  kontinuitas) and no limits or thresholds, at most a rounded everyday number, a "Tips:"
+  sentence for every failed rule, and never a promise or refusal of credit ("Keputusan akhir
+  tetap di pihak bank."). Both texts stay in Bahasa Indonesia (TD-009). Tests enforce the
+  jargon and tip rules.
+- A score of 100 held back by `recent_activity` (TD-010) tells the merchant that their record
+  is good but there have been no recent sales, rather than blaming the score.
+
+**Consequences:** `explanation` changed from a string to an object, which is a breaking change
+for HTTP clients. The front end must read `explanation.loan_officer` (or `.merchant`). The CLI
+output (`JsonOutput`) is unchanged.

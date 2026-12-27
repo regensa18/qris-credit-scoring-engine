@@ -13,5 +13,6 @@ def evaluate(features: Features, params: dict) -> RuleResult:
         passed=passed,
         contribution=weight,
         explanation=messages.revenue_stability(passed, cv, limit),
+        merchant_explanation=messages.revenue_stability_merchant(passed, cv, limit),
         max_points=params["weight_if_passed"],
     )

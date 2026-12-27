@@ -48,3 +48,63 @@ def recent_activity(passed: bool, days: int, limit: int) -> str:
         return f"Usaha masih aktif: transaksi terakhir {days} hari yang lalu (batas {limit} hari)."
     return (f"Tidak ada transaksi selama {days} hari terakhir (batas {limit} hari); "
             f"persetujuan otomatis ditahan dan memerlukan tinjauan manual.")
+
+
+# ---------------------------------------------------------------------------------------------
+# Merchant point of view (TD-017). The same findings as above, for the business owner: "Anda"
+# voice, no jargon, no limits or thresholds, at most a rounded everyday number, and a practical
+# tip whenever a rule fails. These never promise or refuse credit.
+# ---------------------------------------------------------------------------------------------
+
+def revenue_stability_merchant(passed: bool, cv: float, limit: float) -> str:
+    if passed:
+        return "Penjualan harian Anda cukup stabil: naik-turunnya masih wajar. Ini nilai plus."
+    return ("Penjualan harian Anda naik-turun cukup tajam dari hari ke hari. "
+            "Tips: buka dengan jam yang tetap dan jaga stok agar penjualan lebih teratur.")
+
+def trend_direction_merchant(passed: bool, monthly_change: float, limit: float) -> str:
+    if passed and monthly_change >= 0.01:
+        return f"Penjualan Anda cenderung naik, sekitar {monthly_change:.0%} per bulan. Pertahankan!"
+    if passed:
+        return "Penjualan Anda relatif stabil dari bulan ke bulan. Ini nilai plus."
+    return (f"Penjualan Anda cenderung turun, sekitar {abs(monthly_change):.0%} per bulan. "
+            f"Tips: cari tahu penyebabnya, misalnya pelanggan berkurang atau ada pesaing baru, "
+            f"lalu coba tarik pelanggan kembali.")
+
+def shock_not_applicable_merchant() -> str:
+    return ("Tidak terlihat masa tutup sementara (misalnya karena sakit atau renovasi), "
+            "jadi bagian ini tidak dinilai.")
+
+def shock_recovery_passed_merchant(shock_count: int, ratio: float | None) -> str:
+    if ratio is None:
+        return f"Usaha Anda sempat tutup sementara {shock_count} kali, dan ini masih wajar."
+    return (f"Usaha Anda sempat tutup sementara {shock_count} kali, tetapi penjualan kembali "
+            f"normal setelahnya. Ini menunjukkan usaha Anda tangguh.")
+
+def shock_recovery_failed_merchant(shock_count, max_shocks, ratio, min_ratio, too_many, low_recovery) -> str:
+    parts = []
+    if too_many:
+        parts.append(f"Usaha Anda cukup sering tutup sementara ({shock_count} kali).")
+    if low_recovery:
+        parts.append(f"Setelah tutup, penjualan Anda baru kembali sekitar {ratio:.0%} dari biasanya.")
+    return (" ".join(parts) + " Tips: kabari pelanggan saat akan tutup dan saat buka kembali, "
+            "misalnya lewat WhatsApp, agar mereka cepat kembali.")
+
+def irregularity_passed_merchant(share, limit, longest, max_longest) -> str:
+    return "Usaha Anda buka dengan teratur; hampir tidak ada hari kosong yang tidak terduga. Ini nilai plus."
+
+def irregularity_failed_merchant(share, limit, longest, max_longest, share_bad, longest_bad) -> str:
+    parts = []
+    if share_bad:
+        parts.append("Cukup sering tidak ada penjualan di hari yang biasanya Anda buka.")
+    if longest_bad:
+        parts.append(f"Pernah tidak ada penjualan selama {longest} hari berturut-turut.")
+    return (" ".join(parts) + " Tips: usahakan tetap buka di hari-hari biasa, dan minta pembeli "
+            "membayar lewat QRIS agar penjualan Anda tercatat.")
+
+def recent_activity_merchant(passed: bool, days: int, limit: int) -> str:
+    if passed:
+        when = "hari ini" if days == 0 else f"{days} hari yang lalu"
+        return f"Usaha Anda masih aktif: penjualan terakhir lewat QRIS {when}."
+    return (f"Belum ada penjualan lewat QRIS selama {days} hari terakhir, jadi petugas perlu "
+            f"memastikan usaha Anda masih berjalan. Tips: minta pembeli tetap membayar lewat QRIS.")

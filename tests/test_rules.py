@@ -1,3 +1,4 @@
+import pytest
 from dataclasses import replace
 
 from domain.models import Features
@@ -102,3 +103,41 @@ def test_recent_activity_ok():
 def test_long_silence_blocks_approval():
     r = recent_activity.evaluate(_features(days_since_last_transaction=60), RECENT)
     assert not r.passed and r.blocks_approval and r.contribution == 0 and "60 hari" in r.explanation
+
+# --- Merchant point of view (TD-017) ---------------------------------------------------------
+
+JARGON = ("CV", "residual", "RRN", "batas", "fluktuasi", "kontinuitas")
+
+MERCHANT_CASES = {
+    "stable": lambda: revenue_stability.evaluate(_features(revenue_cv_residual=0.10), PARAMS),
+    "unstable": lambda: revenue_stability.evaluate(_features(revenue_cv_residual=0.45), PARAMS),
+    "growing": lambda: trend_direction.evaluate(_features(trend_slope_daily=0.004), TREND_PARAMS),
+    "flat": lambda: trend_direction.evaluate(_features(trend_slope_daily=0.0), TREND_PARAMS),
+    "declining": lambda: trend_direction.evaluate(_features(trend_slope_daily=-0.003), TREND_PARAMS),
+    "no_shock": lambda: shock_recovery.evaluate(_features(shock_count=0), SHOCK_PARAMS),
+    "recovered": lambda: shock_recovery.evaluate(_features(shock_count=1, shock_recovery_ratio=1.0), SHOCK_PARAMS),
+    "not_recovered": lambda: shock_recovery.evaluate(_features(shock_count=3, shock_recovery_ratio=0.5), SHOCK_PARAMS),
+    "continuous": lambda: structural_irregularity.evaluate(
+        _features(total_days_span=180, unexplained_gap_days=15, longest_unexplained_gap=3), IRR_PARAMS),
+    "gappy": lambda: structural_irregularity.evaluate(
+        _features(total_days_span=180, unexplained_gap_days=60, longest_unexplained_gap=12), IRR_PARAMS),
+    "active": lambda: recent_activity.evaluate(_features(days_since_last_transaction=3), RECENT),
+    "silent": lambda: recent_activity.evaluate(_features(days_since_last_transaction=60), RECENT),
+}
+
+
+@pytest.mark.parametrize("case", MERCHANT_CASES)
+def test_every_rule_has_a_plain_merchant_explanation(case):
+    r = MERCHANT_CASES[case]()
+    assert r.merchant_explanation and r.merchant_explanation != r.explanation
+    assert not any(word in r.merchant_explanation for word in JARGON)
+
+@pytest.mark.parametrize("case", [c for c in MERCHANT_CASES if c not in ("no_shock",)])
+def test_failed_rules_give_a_tip_and_passed_rules_do_not(case):
+    r = MERCHANT_CASES[case]()
+    assert ("Tips:" in r.merchant_explanation) == (not r.passed)
+
+def test_merchant_numbers_are_everyday():
+    assert "9%" in MERCHANT_CASES["declining"]().merchant_explanation
+    assert "12 hari" in MERCHANT_CASES["gappy"]().merchant_explanation
+    assert "60 hari" in MERCHANT_CASES["silent"]().merchant_explanation

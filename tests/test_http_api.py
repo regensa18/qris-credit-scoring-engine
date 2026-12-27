@@ -104,3 +104,30 @@ def test_oversized_upload_is_413(monkeypatch):
     r = client.post("/api/v1/assessments",
                     files={"file": ("big.csv", b"merchant_id,date,amount\n" * 5, "text/csv")})
     assert r.status_code == 413
+
+
+def _assert_two_povs(explanation):
+    assert set(explanation) == {"loan_officer", "merchant"}
+    assert explanation["loan_officer"] and explanation["merchant"]
+
+
+def test_every_explanation_has_both_points_of_view():
+    """TD-017: each rule and the summary speak to the loan officer and to the merchant."""
+    for fixture in ("SYN-steady-warung_sembako-UMI-1.csv", "SYN-declining-photocopy_shop-UMI-4.csv"):
+        body = assess(fixture).json()
+        _assert_two_povs(body["summary"])
+        for rule in body["rules"]:
+            _assert_two_povs(rule["explanation"])
+
+
+def test_not_assessed_summary_uses_the_validators_plain_reason():
+    body = assess("fixture_short.csv").json()
+    assert body["summary"]["loan_officer"] == body["reason"]
+    assert "Anda" in body["summary"]["merchant"]
+    assert body["summary"]["merchant"] != body["reason"]
+
+
+def test_unparseable_csv_gets_the_generic_merchant_text():
+    from adapters.reasoning.summary import MERCHANT_NOT_ASSESSED
+    r = client.post("/api/v1/assessments", files={"file": ("x.csv", b"foo,bar\n1,2\n", "text/csv")})
+    assert r.json()["summary"]["merchant"] == MERCHANT_NOT_ASSESSED

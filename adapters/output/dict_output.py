@@ -1,3 +1,4 @@
+from adapters.reasoning import summary
 from domain.models import ScoreResult
 
 ENGINE_NAME = "rule_based_v1"
@@ -8,7 +9,11 @@ class DictOutput:
 
     Same content as JsonOutput, returned as a dict instead of a JSON string, plus the fields a
     UI needs to explain the score visually: each rule's `max_points` and `blocks_approval`.
+    Every explanation comes in two points of view, the loan officer's and the merchant's (TD-017).
     """
+
+    def __init__(self, scale_max: int = 100):
+        self._scale_max = scale_max
 
     def format(self, result: ScoreResult) -> dict:
         return {
@@ -17,6 +22,7 @@ class DictOutput:
             "score": result.score,
             "decision": result.decision,
             "reason": None,
+            "summary": summary.build(result.score, result.decision, result.rule_results, self._scale_max),
             "approval_blocked_by": [
                 r.rule_name for r in result.rule_results if r.blocks_approval and not r.passed
             ],
@@ -28,20 +34,21 @@ class DictOutput:
                     "points": r.contribution,
                     "max_points": r.max_points,
                     "blocks_approval": r.blocks_approval,
-                    "explanation": r.explanation,
+                    "explanation": {"loan_officer": r.explanation, "merchant": r.merchant_explanation},
                 }
                 for r in result.rule_results
             ],
             "best_possible": sum(r.max_points for r in result.rule_results if r.applicable),
         }
 
-    def format_not_assessed(self, merchant_id: str, reason: str) -> dict:
+    def format_not_assessed(self, merchant_id: str, reason: str, merchant_reason: str = "") -> dict:
         return {
             "merchant_id": merchant_id,
             "engine": ENGINE_NAME,
             "score": None,
             "decision": "not_assessed",
             "reason": reason,
+            "summary": summary.not_assessed(reason, merchant_reason),
             "approval_blocked_by": [],
             "rules": [],
             "best_possible": 0,

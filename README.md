@@ -170,6 +170,18 @@ so a client can draw how the score was built (TD-015). A file that cannot be ass
 **200** with `decision: "not_assessed"` and a `reason`; HTTP errors are only for request
 problems: 400 bad `as_of`, 413 over 10 MB, 415 not a CSV, 422 no file (TD-014).
 
+Every explanation in the HTTP response comes in two points of view (TD-017): each rule's
+`explanation` and the top-level `summary` are `{"loan_officer": ..., "merchant": ...}`. The
+loan-officer text has the measured values and limits; the merchant text is plain Bahasa
+Indonesia for the business owner, with a practical tip when a rule fails:
+
+```json
+"summary": {
+  "loan_officer": "Skor 70 dari 100: perlu tinjauan manual. Tidak terpenuhi: tren pendapatan.",
+  "merchant": "Skor usaha Anda 70 dari 100. Usaha Anda cukup sehat, tetapi ada yang perlu diperhatikan: penjualan yang sedang turun. Petugas akan memeriksa lebih lanjut. Keputusan akhir tetap di pihak bank."
+}
+```
+
 | Environment variable | Default |
 |---|---|
 | `PORT` (Makefile only) | `8000` |

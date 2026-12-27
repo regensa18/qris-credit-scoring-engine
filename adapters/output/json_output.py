@@ -28,7 +28,8 @@ class JsonOutput:
         }
         return json.dumps(payload, ensure_ascii=False, indent=2)
 
-    def format_not_assessed(self, merchant_id: str, reason: str) -> str:
+    def format_not_assessed(self, merchant_id: str, reason: str, merchant_reason: str = "") -> str:
+        # merchant_reason is for the HTTP response only (TD-017); the CLI output is unchanged.
         payload = {
             "merchant_id": merchant_id,
             "engine": ENGINE_NAME,
