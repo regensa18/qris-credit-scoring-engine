@@ -5,12 +5,19 @@ def revenue_stability(passed: bool, cv: float, limit: float) -> str:
     return (f"Pendapatan harian kurang stabil: fluktuasi di luar pola tren dan hari "
             f"dalam seminggu sekitar {cv:.0%}, melebihi batas {limit:.0%}.")
 
+def _per_year(monthly_change: float) -> float:
+    """A monthly rate compounded over 12 months: -7% a month is about -58% a year."""
+    return (1 + monthly_change) ** 12 - 1
+
+
 def trend_direction(passed: bool, monthly_change: float, limit: float) -> str:
+    # The yearly figure comes first: "turun 58% setahun" is what an officer weighs (TD-020).
     if passed:
-        return (f"Tren pendapatan stabil atau naik: perubahan sekitar "
-                f"{monthly_change:+.1%} per bulan (batas penurunan {abs(limit):.0%} per bulan).")
-    return (f"Tren pendapatan menurun: sekitar {monthly_change:+.1%} per bulan, "
-            f"lebih buruk dari batas penurunan {abs(limit):.0%} per bulan.")
+        return (f"Tren pendapatan dalam batas wajar: setara sekitar {_per_year(monthly_change):+.0%} "
+                f"per tahun ({monthly_change:+.1%} per bulan; batas penurunan {abs(limit):.0%} per bulan).")
+    return (f"Tren pendapatan menurun: setara sekitar {_per_year(monthly_change):+.0%} per tahun "
+            f"({monthly_change:+.1%} per bulan), lebih buruk dari batas penurunan "
+            f"{abs(limit):.0%} per bulan.")
 
 def shock_not_applicable() -> str:
     return "Tidak ada penutupan sementara yang terdeteksi; penilaian pemulihan usaha tidak diterapkan."
@@ -47,7 +54,7 @@ def recent_activity(passed: bool, days: int, limit: int) -> str:
     if passed:
         return f"Usaha masih aktif: transaksi terakhir {days} hari yang lalu (batas {limit} hari)."
     return (f"Tidak ada transaksi selama {days} hari terakhir (batas {limit} hari); "
-            f"persetujuan otomatis ditahan dan memerlukan tinjauan manual.")
+            f"belum bisa masuk kategori layak, perlu dicek apakah usaha masih berjalan.")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -67,7 +74,8 @@ def trend_direction_merchant(passed: bool, monthly_change: float, limit: float) 
         return f"Penjualan Anda cenderung naik, sekitar {monthly_change:.0%} per bulan. Pertahankan!"
     if passed:
         return "Penjualan Anda relatif stabil dari bulan ke bulan. Ini nilai plus."
-    return (f"Penjualan Anda cenderung turun, sekitar {abs(monthly_change):.0%} per bulan. "
+    return (f"Penjualan Anda cenderung turun, sekitar {abs(monthly_change):.0%} per bulan "
+            f"(kira-kira {abs(_per_year(monthly_change)):.0%} dalam setahun). "
             f"Tips: cari tahu penyebabnya, misalnya pelanggan berkurang atau ada pesaing baru, "
             f"lalu coba tarik pelanggan kembali.")
 

@@ -171,7 +171,10 @@ curl -F file=@tests/fixtures/SYN-steady-warung_sembako-UMI-1.csv -F as_of=2025-1
 The response carries the same score, decision and Bahasa Indonesia explanations as the CLI,
 under `rules` instead of `explanations`, and adds each rule's `max_points` and
 `blocks_approval`, the `as_of` used and a `scoring` block (`best_possible` and the thresholds)
-so a client can draw how the score was built (TD-015). A file that cannot be assessed returns
+so a client can draw how the score was built (TD-015). `revenue_facts` gives sales in rupiah
+counted back from `as_of`, with 30 days as a month: the whole-period average, the last 30 days,
+and the averages of the first and last 90 days with their change (TD-020). It is `null` when the
+file is not assessed. A file that cannot be assessed returns
 **200** with `decision: "not_assessed"` and a `reason`; HTTP errors are only for request
 problems: 400 bad `as_of`, 413 over 10 MB, 415 not a CSV, 422 no file (TD-014).
 
@@ -231,18 +234,20 @@ With the default weights, a score of 80 or more means no stability, trend or gap
 failed recovery alone is tolerated.
 
 The score describes how the merchant behaved while trading. A blocker (`approval_blocked_by`)
-describes whether the merchant is still trading. They are separate questions, so a score of 100
-with `manual_review` is possible and intended.
+describes whether the merchant is still trading. They are separate questions. Days without sales
+at the end of the period also count as a gap (TD-020), so a merchant silent for more than 14
+days fails the continuity rule as well, and its score shows it. The engine sorts a merchant into
+a category; the loan officer makes the decision.
 
 ## The rules
 
 | Rule | What it checks | Default limit | Points |
 |---|---|---|---|
 | `revenue_stability` | Day-to-day swing in sales, after removing the trend and the weekday pattern | at most 25% | +20 / -20 |
-| `trend_direction` | Change in sales per month. Growth earns no bonus | decline of at most 5% per month | +15 / -15 |
-| `structural_irregularity_handling` | Days with no sales that are not explained by a recognised closure or a regular weekly day off | at most 10% of days; longest stretch at most 7 days | +15 / -15 |
+| `trend_direction` | Change in sales per month, also given per year in the text. Growth earns no bonus | decline of at most 5% per month (about 46% a year) | +15 / -30 |
+| `structural_irregularity_handling` | Days with no sales, up to the assessment date, that are not explained by a recognised closure or a regular weekly day off (at most 3 days a week) | at most 10% of days; longest stretch at most 7 days | +15 / -15 |
 | `shock_recovery` | After a temporary closure, whether sales returned to their earlier level | at least 80% of the earlier level; at most 2 closures | +10 / -10 |
-| `recent_activity` | Days since the last transaction, measured to the assessment date | at most 14 days | no points; blocks automatic approval |
+| `recent_activity` | Days since the last transaction, measured to the assessment date | at most 14 days | no points; keeps the merchant out of `eligible` |
 
 **Fair treatment of temporary closures.** A closure of 5 or more days (fire, renovation,
 illness) is excluded from the stability and trend measurements and judged once, by
@@ -258,7 +263,7 @@ block under `rules`; remove the block to disable it.
 ```json
 "rules": {
   "revenue_stability": { "weight_if_passed": 20, "weight_if_failed": -20, "max_residual_cv": 0.25 },
-  "trend_direction": { "weight_if_passed": 15, "weight_if_failed": -15, "min_monthly_change": -0.05 },
+  "trend_direction": { "weight_if_passed": 15, "weight_if_failed": -30, "min_monthly_change": -0.05 },
   "shock_recovery": { "weight_if_passed": 10, "weight_if_failed": -10,
                       "min_recovery_ratio": 0.8, "max_excusable_shocks": 2 },
   "structural_irregularity_handling": { "weight_if_passed": 15, "weight_if_failed": -15,

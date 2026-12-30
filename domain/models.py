@@ -25,6 +25,20 @@ class ValidationResult:
     merchant_reason: str=""   # the same reason in plain words for the merchant (TD-017)
 
 @dataclass
+class RevenueFacts:
+    """Sales in rupiah over the assessment window, which ends at the assessment date (TD-020).
+
+    A "month" is 30 days counted back from the assessment date, so the recent figures include
+    any days without sales at the end. The 90-day figures are averages per 30 days.
+    """
+    period_days: int
+    avg_month: float                 # whole period, per 30 days
+    last_30_days: float
+    avg_month_last_90_days: float
+    avg_month_first_90_days: float
+    change_first_to_last_90_days: float | None   # last / first - 1; None if the first 90 days had no sales
+
+@dataclass
 class Features:
     total_transactions: int
     active_days: int
@@ -46,6 +60,7 @@ class Features:
     longest_unexplained_gap: int = 0
     regular_closed_weekdays: list[int] = field(default_factory=list)
     days_since_last_transaction: int = 0
+    revenue_facts: RevenueFacts | None = None
 
 @dataclass
 class RuleResult:
@@ -64,3 +79,4 @@ class ScoreResult:
     score: int
     decision: str
     rule_results: list[RuleResult] = field(default_factory=list)
+    revenue_facts: RevenueFacts | None = None

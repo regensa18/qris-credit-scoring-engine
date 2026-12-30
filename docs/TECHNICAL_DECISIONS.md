@@ -401,3 +401,45 @@ later the generator and the front end, can run as packaged services and be start
 still uses the native venv. Next: images for the generator (port 8001) and the front end (nginx
 serving the build and forwarding `/engine-api` and `/generator-api`), plus a `docker compose`
 file to start all three.
+
+
+## TD-020: Loan-officer feedback: silence at the end, steep decline, recent sales, wording
+
+**Context:** a review of the demo found four problems.
+- A warung with no sales for 82 days scored 100/100. The continuity text said "longest gap 0
+  days" while the recent-activity text said 82 days. The daily series ended at the last sale, not
+  at `as_of`, so the silence at the end was never counted.
+- A photocopy shop losing about 56% of its sales in a year scored 70, above a merchant with flat
+  but choppy sales (60). A failed trend cost 15 points, less than failed stability (20).
+- The front end showed the whole-period average turnover (Rp 7.1 million a month), which hides a
+  fall: the last month was about Rp 4.5 million. A loan should be sized on recent sales.
+- "Persetujuan otomatis ditahan" suggested that the system approves loans. The officer decides.
+
+**Decision:**
+- **The daily series runs to `as_of`** (when it is after the last sale). Days without sales at
+  the end count as a gap. The ended warung now fails continuity (82 days, 22% of days) and
+  scores 70, and both texts agree.
+- **A weekly closure covers at most 3 weekdays.** Counting the silence at the end exposed a flaw:
+  an event-based merchant counted as "regularly closed" on every weekday, so none of its empty
+  days were gaps. A shop closed 4 or more days a week has no weekly closing day.
+- **A failed trend costs 30 points** (`weight_if_failed: -30`, was -15; option A). The limit
+  stays at -5% a month, which is already about -46% a year, so any failure is a steep fall. The
+  declining merchant scores 55: still "perlu dicek", now below volatile sales. Making it "belum
+  layak" (-40 or more) is a credit-policy choice left to a BPR officer.
+- **The trend text gives the change per year first** (compounded from the monthly rate), e.g.
+  "setara sekitar -59% per tahun (-7.2% per bulan)".
+- **`revenue_facts` in the response:** sales in rupiah counted back from `as_of`, 30 days as a
+  month: `avg_month`, `last_30_days`, `avg_month_last_90_days`, `avg_month_first_90_days` and
+  `change_first_to_last_90_days`. They come from the uploaded CSV, so a client does not need the
+  generator.
+- **Wording:** the summary names a category ("kategori layak dipertimbangkan / perlu dicek lebih
+  lanjut / belum layak", the front end's words), and a blocker reads "belum bisa masuk kategori
+  layak karena syarat wajib belum terpenuhi". No text says the system approves.
+
+**Consequences:**
+- Scores change: declining 70 -> 55; the ended seasonal merchant 100 -> 70; the others are
+  unchanged. A score of 100 held back only by `recent_activity` no longer happens, because 15
+  silent days also exceed the 7-day gap limit.
+- An `as_of` far after the data (the HTTP default is today) now also fails continuity, not only
+  `recent_activity`. That is intended: old data says nothing about the business today.
+- The weights are still hand-set (TD-005); a BPR officer should review -30 and the 3-day cap.

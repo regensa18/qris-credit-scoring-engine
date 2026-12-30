@@ -24,5 +24,5 @@ def assess_merchant(source, *, input_port, validator, extractor, engine,
 
     return output.format(ScoreResult(
         merchant_id=profile.merchant_id, score=score,
-        decision=decision, rule_results=results,
+        decision=decision, rule_results=results, revenue_facts=features.revenue_facts,
     ))

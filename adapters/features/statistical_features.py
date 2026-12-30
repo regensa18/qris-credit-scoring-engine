@@ -1,6 +1,9 @@
 import pandas as pd
 import numpy as np
-from domain.models import Transaction, Features
+from domain.models import Transaction, Features, RevenueFacts
+
+MAX_REGULAR_CLOSED_WEEKDAYS = 3   # TD-020
+
 
 class StatisticalFeatureExtractor:
     def revenue_cv(self, daily: pd.Series) -> float:
@@ -182,6 +185,10 @@ class StatisticalFeatureExtractor:
             mask = (weekday == d) & ~in_shock
             if mask.sum() >= min_weeks and zero[mask].mean() >= closed_ratio:
                 closed.append(d)
+        # A shop closed 4 or more days a week has no "weekly closing day": it mostly doesn't trade.
+        # Without this cap an event-based merchant counts as closed every weekday and shows no gaps.
+        if len(closed) > MAX_REGULAR_CLOSED_WEEKDAYS:
+            closed = []
         gap = zero & ~(in_shock | np.isin(weekday, closed))
         total = int(gap.sum())
         longest = current = 0
@@ -190,11 +197,34 @@ class StatisticalFeatureExtractor:
             longest = max(longest, current)
         return total, longest, closed
 
+    @staticmethod
+    def revenue_facts(daily: pd.Series) -> RevenueFacts:
+        """Rupiah figures from a daily series that already runs to the assessment date."""
+        v = daily.to_numpy(dtype=float)
+        n = len(v)
+        window = min(90, n)
+        first = v[:window].sum() / window * 30
+        last = v[-window:].sum() / window * 30
+        return RevenueFacts(
+            period_days=n,
+            avg_month=round(float(v.sum() / n * 30), 2),
+            last_30_days=round(float(v[-30:].sum()), 2),
+            avg_month_last_90_days=round(float(last), 2),
+            avg_month_first_90_days=round(float(first), 2),
+            change_first_to_last_90_days=round(float(last / first - 1), 4) if first > 0 else None,
+        )
+
     def extract(self, transactions: list[Transaction], as_of=None) -> Features:
         df = pd.DataFrame([{"date": pd.Timestamp(t.transaction_date), "amount": t.amount} for t in transactions])
         daily = df.groupby("date")["amount"].sum().sort_index()
 
-        full_index = pd.date_range(daily.index.min(), daily.index.max(), freq="D")
+        # Run the series to the assessment date, not the last sale: days without sales at the end
+        # are a gap like any other (TD-020). Otherwise a merchant that stopped selling months ago
+        # shows a longest gap of 0 days.
+        end = daily.index.max()
+        if as_of is not None:
+            end = max(end, pd.Timestamp(as_of))
+        full_index = pd.date_range(daily.index.min(), end, freq="D")
         daily = daily.reindex(full_index, fill_value=0.0)
 
         total_transactions = len(transactions)
@@ -236,5 +266,6 @@ class StatisticalFeatureExtractor:
             unexplained_gap_days=unexp_total,
             longest_unexplained_gap=unexp_longest,
             regular_closed_weekdays=closed_days,
-            days_since_last_transaction=days_since_last
+            days_since_last_transaction=days_since_last,
+            revenue_facts=self.revenue_facts(daily),
         )

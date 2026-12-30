@@ -13,7 +13,7 @@
         },
         "trend_direction": {
             "weight_if_passed": 15,
-            "weight_if_failed": -15,
+            "weight_if_failed": -30,
             "min_monthly_change": -0.05
         },
         "shock_recovery": {
