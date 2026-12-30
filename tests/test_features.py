@@ -187,3 +187,36 @@ def test_weekly_closure_is_explained_but_random_gap_is_not():
     total, longest, closed = f.gap_stats_unexplained(s, f.shock_runs(s))
     assert (total, longest, closed) == (2, 2, [6])
 
+
+
+# --- revenue_facts (TD-020) ---
+def test_revenue_facts_known_values():
+    # 180 days: 100 a day for the first 90, 50 a day for the last 90.
+    facts = f.revenue_facts(_series([100] * 90 + [50] * 90))
+    assert facts.period_days == 180
+    assert facts.avg_month == approx(2250)               # 13,500 / 180 * 30
+    assert facts.last_30_days == approx(1500)
+    assert facts.avg_month_first_90_days == approx(3000)
+    assert facts.avg_month_last_90_days == approx(1500)
+    assert facts.change_first_to_last_90_days == approx(-0.5)
+
+def test_revenue_facts_change_is_none_without_early_sales():
+    assert f.revenue_facts(_series([0] * 90 + [50] * 90)).change_first_to_last_90_days is None
+
+def test_series_runs_to_as_of():
+    transactions, _ = _load(NONE)
+    feats = StatisticalFeatureExtractor().extract(transactions, as_of=pd.Timestamp("2025-12-31").date())
+    assert feats.total_days_span == 365
+    assert feats.longest_unexplained_gap == feats.days_since_last_transaction == 82
+
+def test_closed_most_of_the_week_is_not_a_weekly_closure():
+    # Open on Mondays only, for 10 weeks: 6 "closed" weekdays is not a closing day, it is a gap.
+    values = [100 if d % 7 == 0 else 0 for d in range(70)]
+    _, _, closed = f.gap_stats_unexplained(_series(values), [])
+    assert closed == []
+
+def test_event_based_merchant_has_gaps_up_to_as_of():
+    transactions, _ = CsvInput().parse("tests/fixtures/SYN-event_based-bazaar_vendor-UMI-7.csv")
+    feats = StatisticalFeatureExtractor().extract(transactions, as_of=pd.Timestamp("2025-12-31").date())
+    assert feats.regular_closed_weekdays == []
+    assert feats.unexplained_gap_days > 0.5 * feats.total_days_span

@@ -23,10 +23,11 @@ MERCHANT_WEAK_POINTS = {
     "recent_activity": "belum ada penjualan lewat QRIS baru-baru ini",
 }
 
+# The FE's verdict words. The engine sorts a merchant into a category; the officer decides (TD-020).
 DECISION_LABELS = {
-    "eligible": "layak",
-    "manual_review": "perlu tinjauan manual",
-    "not_eligible": "tidak layak",
+    "eligible": "kategori layak dipertimbangkan",
+    "manual_review": "kategori perlu dicek lebih lanjut",
+    "not_eligible": "kategori belum layak",
 }
 
 MERCHANT_CLOSING = "Keputusan akhir tetap di pihak bank."
@@ -50,7 +51,7 @@ def build(score: int, decision: str, results: list[RuleResult], scale_max: int =
     else:
         officer += " Semua aturan berbobot terpenuhi."
     if blockers:
-        officer += (" Persetujuan otomatis ditahan oleh: "
+        officer += (" Belum bisa masuk kategori layak karena syarat wajib belum terpenuhi: "
                     + _join([RULE_TITLES.get(n, n) for n in blockers]) + ".")
 
     weak = [MERCHANT_WEAK_POINTS.get(n, n) for n in failed + blockers]

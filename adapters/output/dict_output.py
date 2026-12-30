@@ -1,3 +1,5 @@
+from dataclasses import asdict
+
 from adapters.reasoning import summary
 from domain.models import ScoreResult
 
@@ -39,6 +41,7 @@ class DictOutput:
                 for r in result.rule_results
             ],
             "best_possible": sum(r.max_points for r in result.rule_results if r.applicable),
+            "revenue_facts": asdict(result.revenue_facts) if result.revenue_facts else None,
         }
 
     def format_not_assessed(self, merchant_id: str, reason: str, merchant_reason: str = "") -> dict:
@@ -52,4 +55,5 @@ class DictOutput:
             "approval_blocked_by": [],
             "rules": [],
             "best_possible": 0,
+            "revenue_facts": None,
         }

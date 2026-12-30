@@ -15,7 +15,7 @@ def _silent():
 
 def test_eligible():
     s = summary.build(100, "eligible", [_rule("revenue_stability", True), _rule("trend_direction", True)])
-    assert s["loan_officer"] == "Skor 100 dari 100: layak. Semua aturan berbobot terpenuhi."
+    assert s["loan_officer"] == "Skor 100 dari 100: kategori layak dipertimbangkan. Semua aturan berbobot terpenuhi."
     assert "sehat" in s["merchant"] and s["merchant"].endswith(summary.MERCHANT_CLOSING)
 
 
@@ -35,7 +35,9 @@ def test_not_eligible_lists_every_weak_point():
 def test_high_score_held_back_by_silence_is_not_blamed_on_the_score():
     """TD-010: score 100 but manual_review, because sales stopped recently."""
     s = summary.build(100, "manual_review", [_rule("revenue_stability", True), _silent()])
-    assert "ditahan oleh: aktivitas transaksi terkini" in s["loan_officer"]
+    assert "syarat wajib belum terpenuhi: aktivitas transaksi terkini" in s["loan_officer"]
+    # TD-020: the engine sorts into a category; it never approves, so no "persetujuan otomatis".
+    assert "otomatis" not in s["loan_officer"] and "persetujuan" not in s["loan_officer"].lower()
     assert "sebelumnya baik" in s["merchant"] and "belum ada penjualan" in s["merchant"]
 
 

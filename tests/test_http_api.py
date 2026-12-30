@@ -42,6 +42,8 @@ def test_steady_merchant_is_eligible():
     assert body["as_of"] == "2025-12-31"
     assert body["scoring"]["best_possible"] == sum(
         rule["max_points"] for rule in body["rules"] if rule["applicable"])
+    facts = body["revenue_facts"]
+    assert facts["period_days"] == 365 and facts["last_30_days"] > 0
 
 
 def test_declining_merchant_is_not_eligible():
@@ -67,6 +69,12 @@ def test_short_file_is_not_assessed_not_an_error():
     assert body["score"] is None
     assert body["reason"]
     assert body["rules"] == []
+
+
+def test_not_assessed_has_no_revenue_facts():
+    body = assess("fixture_short.csv").json()
+    assert body["decision"] == "not_assessed"
+    assert body["revenue_facts"] is None
 
 
 def test_unparseable_csv_is_not_assessed():

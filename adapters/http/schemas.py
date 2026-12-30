@@ -46,6 +46,17 @@ class RuleOutcome(BaseModel):
     explanation: Explanation
 
 
+class RevenueFacts(BaseModel):
+    """Sales in rupiah, counted back from `as_of`; a "month" is 30 days (TD-020)."""
+    period_days: int = Field(description="Days from the first transaction to as_of.")
+    avg_month: float = Field(description="Average per 30 days over the whole period.")
+    last_30_days: float = Field(description="Sales in the 30 days up to as_of.")
+    avg_month_last_90_days: float = Field(description="Average per 30 days over the last 90 days.")
+    avg_month_first_90_days: float = Field(description="Average per 30 days over the first 90 days.")
+    change_first_to_last_90_days: float | None = Field(
+        description="avg_month_last_90_days / avg_month_first_90_days - 1; null if the first 90 days had no sales.")
+
+
 class AssessmentScoring(ScoringConfig):
     best_possible: int      # sum of max_points over applicable rules; the waterfall's scale
 
@@ -61,6 +72,7 @@ class Assessment(BaseModel):
     approval_blocked_by: list[str]
     rules: list[RuleOutcome]
     scoring: AssessmentScoring
+    revenue_facts: RevenueFacts | None   # null when not assessed
 
 
 class ErrorResponse(BaseModel):

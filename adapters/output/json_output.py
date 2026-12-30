@@ -1,4 +1,6 @@
 import json
+from dataclasses import asdict
+
 from domain.models import ScoreResult
 
 ENGINE_NAME = "rule_based_v1"
@@ -25,6 +27,7 @@ class JsonOutput:
                 }
                 for r in result.rule_results
             ],
+            "revenue_facts": asdict(result.revenue_facts) if result.revenue_facts else None,
         }
         return json.dumps(payload, ensure_ascii=False, indent=2)
 
