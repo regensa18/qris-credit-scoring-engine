@@ -1,14 +1,20 @@
 from domain.models import Features, RuleResult
-from adapters.reasoning import messages
+from adapters.reasoning.texts import texts
 
 RULE_NAME = "shock_recovery"
 
 def evaluate(features: Features, params: dict) -> RuleResult:
+    if features.sales_stopped_since is not None:
+        return RuleResult(
+            rule_name=RULE_NAME, passed=True, contribution=0,
+            **texts("shock_not_reopened"),
+            applicable=False, max_points=0,
+        )
+
     if features.shock_count == 0:
         return RuleResult(
             rule_name=RULE_NAME, passed=True, contribution=0,
-            explanation=messages.shock_not_applicable(),
-            merchant_explanation=messages.shock_not_applicable_merchant(),
+            **texts("shock_not_applicable"),
             applicable=False, max_points=0,
         )
 
@@ -22,15 +28,13 @@ def evaluate(features: Features, params: dict) -> RuleResult:
 
     if passed:
         weight = params["weight_if_passed"]
-        text = messages.shock_recovery_passed(features.shock_count, ratio)
-        merchant = messages.shock_recovery_passed_merchant(features.shock_count, ratio)
+        text = texts("shock_recovery_passed", features.shock_count, ratio)
     else:
         weight = params["weight_if_failed"]
         args = (features.shock_count, max_shocks, ratio, min_ratio, too_many, low_recovery)
-        text = messages.shock_recovery_failed(*args)
-        merchant = messages.shock_recovery_failed_merchant(*args)
+        text = texts("shock_recovery_failed", *args)
 
     return RuleResult(
         rule_name=RULE_NAME, passed=passed, contribution=weight,
-        explanation=text, merchant_explanation=merchant, max_points=params["weight_if_passed"],
+        max_points=params["weight_if_passed"], **text,
     )

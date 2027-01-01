@@ -31,7 +31,8 @@ class RulesResponse(BaseModel):
 
 
 class Explanation(BaseModel):
-    """The same finding in two points of view, both in Bahasa Indonesia (TD-017)."""
+    """The same finding in two points of view (TD-017). Fields ending in `_en` are in English,
+    the others in Bahasa Indonesia (TD-022)."""
     loan_officer: str = Field(description="For the BPR loan officer: measured values and limits.")
     merchant: str = Field(description="For the merchant: plain words, no limits, a tip when a rule fails.")
 
@@ -44,6 +45,15 @@ class RuleOutcome(BaseModel):
     max_points: int
     blocks_approval: bool
     explanation: Explanation
+    explanation_en: Explanation
+
+
+class MonthlyRevenue(BaseModel):
+    """Sales in one calendar month (TD-023)."""
+    month: str = Field(description="YYYY-MM")
+    revenue: float
+    days_covered: int = Field(description="Days of this month between the first transaction and as_of.")
+    days_in_month: int
 
 
 class RevenueFacts(BaseModel):
@@ -55,6 +65,14 @@ class RevenueFacts(BaseModel):
     avg_month_first_90_days: float = Field(description="Average per 30 days over the first 90 days.")
     change_first_to_last_90_days: float | None = Field(
         description="avg_month_last_90_days / avg_month_first_90_days - 1; null if the first 90 days had no sales.")
+    monthly: list[MonthlyRevenue] = Field(
+        description="Calendar months, oldest first. Months without sales are included as 0.")
+
+
+class ScoreHold(BaseModel):
+    """The business stopped selling, so it gets no score (TD-021)."""
+    days_without_sales: int = Field(description="Days from the last sale to as_of.")
+    since: date = Field(description="First day without sales.")
 
 
 class AssessmentScoring(ScoringConfig):
@@ -65,10 +83,13 @@ class Assessment(BaseModel):
     merchant_id: str
     engine: str
     as_of: date
-    score: int | None
+    score: int | None       # null when not assessed or when the score is held
+    score_hold: ScoreHold | None
     decision: Decision
     reason: str | None
+    reason_en: str | None
     summary: Explanation
+    summary_en: Explanation
     approval_blocked_by: list[str]
     rules: list[RuleOutcome]
     scoring: AssessmentScoring

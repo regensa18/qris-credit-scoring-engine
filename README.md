@@ -136,6 +136,15 @@ A file that cannot be assessed returns, for example:
 }
 ```
 
+A business that has stopped selling gets no number either: `score` is `null`, `decision` is
+`manual_review`, and `score_hold` says since when (TD-021). It is `null` for every other merchant.
+
+```json
+"score": null,
+"decision": "manual_review",
+"score_hold": { "days_without_sales": 82, "since": "2025-10-11" }
+```
+
 A `not_assessed` merchant is deliberately not given a low score. A merchant who was never
 assessed is not the same as one assessed and found risky.
 
@@ -173,10 +182,13 @@ under `rules` instead of `explanations`, and adds each rule's `max_points` and
 `blocks_approval`, the `as_of` used and a `scoring` block (`best_possible` and the thresholds)
 so a client can draw how the score was built (TD-015). `revenue_facts` gives sales in rupiah
 counted back from `as_of`, with 30 days as a month: the whole-period average, the last 30 days,
-and the averages of the first and last 90 days with their change (TD-020). It is `null` when the
+and the averages of the first and last 90 days with their change (TD-020), and `monthly`, the total of every calendar month
+including months without sales (TD-023). It is `null` when the
 file is not assessed. A file that cannot be assessed returns
 **200** with `decision: "not_assessed"` and a `reason`; HTTP errors are only for request
 problems: 400 bad `as_of`, 413 over 10 MB, 415 not a CSV, 422 no file (TD-014).
+
+The texts are also sent in English, as `explanation_en`, `summary_en` and `reason_en` (TD-022).
 
 Every explanation in the HTTP response comes in two points of view (TD-017): each rule's
 `explanation` and the top-level `summary` are `{"loan_officer": ..., "merchant": ...}`. The

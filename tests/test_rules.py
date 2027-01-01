@@ -1,7 +1,9 @@
 import pytest
 from dataclasses import replace
+from datetime import date
 
 from domain.models import Features
+from adapters.reasoning.rule_based_engine import sales_stopped_since
 from adapters.reasoning.rules import revenue_stability, trend_direction, shock_recovery, structural_irregularity, recent_activity
 
 PARAMS = {"weight_if_passed": 20, "weight_if_failed": -20, "max_residual_cv": 0.30}
@@ -141,3 +143,32 @@ def test_merchant_numbers_are_everyday():
     assert "9%" in MERCHANT_CASES["declining"]().merchant_explanation
     assert "12 hari" in MERCHANT_CASES["gappy"]().merchant_explanation
     assert "60 hari" in MERCHANT_CASES["silent"]().merchant_explanation
+
+# --- TD-021: sales stopped ---------------------------------------------------------------------
+
+LAST_SALE = date(2025, 10, 10)
+STOPPED = dict(sales_stopped_since=date(2025, 10, 11), days_since_last_transaction=82)
+
+@pytest.mark.parametrize("silent, earlier_gap, stopped", [
+    (14, 0, False), (15, 0, True), (38, 139, False), (38, 38, False), (39, 38, True),
+])
+def test_stopped_means_over_the_limit_and_longer_than_any_earlier_gap(silent, earlier_gap, stopped):
+    f = _features(last_transaction_date=LAST_SALE, days_since_last_transaction=silent,
+                  longest_gap_before_silence=earlier_gap)
+    assert sales_stopped_since(f, 14) == (date(2025, 10, 11) if stopped else None)
+
+def test_stopped_business_is_not_judged_on_an_earlier_recovery():
+    r = shock_recovery.evaluate(_features(shock_count=1, shock_recovery_ratio=1.0, **STOPPED), SHOCK_PARAMS)
+    assert not r.applicable and r.contribution == 0
+
+def test_weekly_closing_days_do_not_hide_the_silence():
+    f = _features(unexplained_gap_days=10, longest_unexplained_gap=4)
+    assert structural_irregularity.evaluate(f, IRR_PARAMS).passed
+    r = structural_irregularity.evaluate(replace(f, **STOPPED), IRR_PARAMS)
+    assert not r.passed and "82 hari" in r.explanation
+
+@pytest.mark.parametrize("rule, params", [(trend_direction, TREND_PARAMS), (shock_recovery, SHOCK_PARAMS)])
+def test_stopped_texts_have_a_plain_merchant_version(rule, params):
+    r = rule.evaluate(_features(**STOPPED), params)
+    assert "Anda" in r.merchant_explanation and r.merchant_explanation != r.explanation
+    assert not any(word in r.merchant_explanation for word in JARGON)

@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 def revenue_stability(passed: bool, cv: float, limit: float) -> str:
     if passed:
         return (f"Pendapatan harian stabil: fluktuasi di luar pola tren dan hari "
@@ -18,6 +20,21 @@ def trend_direction(passed: bool, monthly_change: float, limit: float) -> str:
     return (f"Tren pendapatan menurun: setara sekitar {_per_year(monthly_change):+.0%} per tahun "
             f"({monthly_change:+.1%} per bulan), lebih buruk dari batas penurunan "
             f"{abs(limit):.0%} per bulan.")
+
+MONTHS = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus",
+          "September", "Oktober", "November", "Desember")
+
+def stopped_date(since: date, days: int) -> str:
+    """'11 Oktober', with the year only if the assessment falls in a later year (TD-021)."""
+    as_of = since + timedelta(days=days - 1)
+    text = f"{since.day} {MONTHS[since.month - 1]}"
+    return text if since.year == as_of.year else f"{text} {since.year}"
+
+def trend_stopped(since: date, days: int) -> str:
+    return f"Tidak dinilai: penjualan berhenti sejak {stopped_date(since, days)}."
+
+def shock_not_reopened() -> str:
+    return "Usaha belum terlihat buka kembali, jadi pemulihan belum bisa dinilai."
 
 def shock_not_applicable() -> str:
     return "Tidak ada penutupan sementara yang terdeteksi; penilaian pemulihan usaha tidak diterapkan."
@@ -78,6 +95,14 @@ def trend_direction_merchant(passed: bool, monthly_change: float, limit: float) 
             f"(kira-kira {abs(_per_year(monthly_change)):.0%} dalam setahun). "
             f"Tips: cari tahu penyebabnya, misalnya pelanggan berkurang atau ada pesaing baru, "
             f"lalu coba tarik pelanggan kembali.")
+
+def trend_stopped_merchant(since: date, days: int) -> str:
+    return (f"Belum ada penjualan lewat QRIS sejak {stopped_date(since, days)}, "
+            f"jadi naik atau turunnya penjualan Anda belum bisa dinilai.")
+
+def shock_not_reopened_merchant() -> str:
+    return ("Usaha Anda belum terlihat buka kembali, jadi bagian ini belum bisa dinilai. "
+            "Jika sudah buka, sampaikan kepada petugas.")
 
 def shock_not_applicable_merchant() -> str:
     return ("Tidak terlihat masa tutup sementara (misalnya karena sakit atau renovasi), "

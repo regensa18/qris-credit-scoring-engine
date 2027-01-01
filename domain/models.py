@@ -23,6 +23,16 @@ class ValidationResult:
     passed: bool
     reason: str=""
     merchant_reason: str=""   # the same reason in plain words for the merchant (TD-017)
+    reason_en: str=""         # both in English (TD-022)
+    merchant_reason_en: str=""
+
+@dataclass
+class MonthlyRevenue:
+    """Sales in one calendar month (TD-023). The first and last month may be partly covered."""
+    month: str                       # YYYY-MM
+    revenue: float
+    days_covered: int                # days of this month inside the assessment window
+    days_in_month: int
 
 @dataclass
 class RevenueFacts:
@@ -37,6 +47,7 @@ class RevenueFacts:
     avg_month_last_90_days: float
     avg_month_first_90_days: float
     change_first_to_last_90_days: float | None   # last / first - 1; None if the first 90 days had no sales
+    monthly: list[MonthlyRevenue] = field(default_factory=list)   # calendar months, oldest first, zero months included
 
 @dataclass
 class Features:
@@ -61,6 +72,9 @@ class Features:
     regular_closed_weekdays: list[int] = field(default_factory=list)
     days_since_last_transaction: int = 0
     revenue_facts: RevenueFacts | None = None
+    last_transaction_date: date | None = None
+    longest_gap_before_silence: int = 0         # longest gap between two sales, without the silence at the end
+    sales_stopped_since: date | None = None     # set by the reasoning engine (TD-021); None = still trading
 
 @dataclass
 class RuleResult:
@@ -72,11 +86,21 @@ class RuleResult:
     max_points: int = 0        # best case for this rule; 0 when not applicable
     blocks_approval: bool = False
     merchant_explanation: str = ""   # `explanation` in plain words for the merchant (TD-017)
+    explanation_en: str = ""         # both in English (TD-022)
+    merchant_explanation_en: str = ""
+    withholds_score: bool = False    # True = no score may be given at all (TD-021)
+
+@dataclass
+class ScoreHold:
+    """Why an assessed merchant gets no score: the business stopped selling (TD-021)."""
+    days_without_sales: int
+    since: date                      # first day without sales
 
 @dataclass
 class ScoreResult:
     merchant_id: str
-    score: int
+    score: int | None                # None = held, see score_hold
     decision: str
     rule_results: list[RuleResult] = field(default_factory=list)
     revenue_facts: RevenueFacts | None = None
+    score_hold: ScoreHold | None = None

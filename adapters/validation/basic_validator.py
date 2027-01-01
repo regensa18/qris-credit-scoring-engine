@@ -6,6 +6,10 @@ def _months_in_words(days: int) -> str:
     months = days // 30
     return "kurang dari 1 bulan" if months < 1 else f"sekitar {months} bulan"
 
+def _months_in_words_en(days: int) -> str:
+    months = days // 30
+    return "less than 1 month" if months < 1 else f"about {months} month{'' if months == 1 else 's'}"
+
 class BasicValidator:
     def __init__(self, config: dict):
         v = config["validation"]
@@ -19,6 +23,8 @@ class BasicValidator:
                 passed=False,
                 reason="Tidak ada data transaksi yang ditemukan.",
                 merchant_reason="Belum ada transaksi QRIS yang bisa dinilai.",
+                reason_en="No transaction data was found.",
+                merchant_reason_en="There are no QRIS transactions to assess yet.",
             )
 
         if self.reject_on_duplicate_rrn:
@@ -35,6 +41,14 @@ class BasicValidator:
                         "Data transaksi Anda belum bisa dinilai karena ada transaksi yang "
                         "tercatat dua kali. Petugas akan memeriksa datanya."
                     ),
+                    reason_en=(
+                        f"Found {duplicates} transaction{'' if duplicates == 1 else 's'} with a duplicate "
+                        f"reference number (RRN). The data cannot be assessed because it may not be reliable."
+                    ),
+                    merchant_reason_en=(
+                        "Your transaction data cannot be assessed yet because some transactions were "
+                        "recorded twice. The loan officer will check the data."
+                    ),
                 )
 
         if len(transactions) < self.min_transactions:
@@ -49,6 +63,15 @@ class BasicValidator:
                     f"Transaksi QRIS Anda baru {len(transactions)} kali, sedangkan dibutuhkan "
                     f"minimal {self.min_transactions} transaksi agar usaha Anda bisa dinilai. "
                     f"Tips: ajak pembeli membayar lewat QRIS."
+                ),
+                reason_en=(
+                    f"There are not enough transactions to assess: found {len(transactions)}, "
+                    f"at least {self.min_transactions} are needed."
+                ),
+                merchant_reason_en=(
+                    f"You have {len(transactions)} QRIS transactions so far; at least "
+                    f"{self.min_transactions} are needed to assess your business. "
+                    f"Tips: invite customers to pay with QRIS."
                 ),
             )
 
@@ -70,6 +93,14 @@ class BasicValidator:
                     f"Riwayat transaksi QRIS Anda baru {_months_in_words(window_days)}, "
                     f"sedangkan dibutuhkan minimal {self.min_months} bulan. "
                     f"Silakan ajukan lagi setelah riwayatnya cukup."
+                ),
+                reason_en=(
+                    f"The transaction history is too short to assess: about {window_days / 30:.1f} months "
+                    f"({first} to {last}), at least {self.min_months} months are needed."
+                ),
+                merchant_reason_en=(
+                    f"Your QRIS history covers {_months_in_words_en(window_days)}, but at least "
+                    f"{self.min_months} months are needed. Please apply again once you have enough history."
                 ),
             )
 
