@@ -14,6 +14,9 @@ def _per_year(monthly_change: float) -> float:
 
 def trend_direction(passed: bool, monthly_change: float, limit: float) -> str:
     # The yearly figure comes first: "turun 58% setahun" is what an officer weighs (TD-020).
+    if passed and abs(_per_year(monthly_change)) < 0.01:   # not "-0% per tahun"
+        return (f"Tren pendapatan hampir tidak berubah: kurang dari 1% per tahun "
+                f"(batas penurunan {abs(limit):.0%} per bulan).")
     if passed:
         return (f"Tren pendapatan dalam batas wajar: setara sekitar {_per_year(monthly_change):+.0%} "
                 f"per tahun ({monthly_change:+.1%} per bulan; batas penurunan {abs(limit):.0%} per bulan).")

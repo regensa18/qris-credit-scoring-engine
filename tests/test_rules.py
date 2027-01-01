@@ -172,3 +172,11 @@ def test_stopped_texts_have_a_plain_merchant_version(rule, params):
     r = rule.evaluate(_features(**STOPPED), params)
     assert "Anda" in r.merchant_explanation and r.merchant_explanation != r.explanation
     assert not any(word in r.merchant_explanation for word in JARGON)
+
+
+@pytest.mark.parametrize("monthly_change", [0.0, -0.0004, 0.0004])
+def test_a_flat_trend_is_not_written_as_minus_zero(monthly_change):
+    from adapters.reasoning import messages, messages_en
+    for language in (messages, messages_en):
+        text = language.trend_direction(True, monthly_change, -0.05)
+        assert "-0" not in text and "+0" not in text and "1%" in text

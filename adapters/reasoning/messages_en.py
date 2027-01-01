@@ -32,6 +32,9 @@ def revenue_stability(passed: bool, cv: float, limit: float) -> str:
             f"day-of-week pattern, above the limit of {limit:.0%}.")
 
 def trend_direction(passed: bool, monthly_change: float, limit: float) -> str:
+    if passed and abs(_per_year(monthly_change)) < 0.01:
+        return (f"Sales are almost unchanged: less than 1% per year "
+                f"(the limit is a fall of {abs(limit):.0%} per month).")
     if passed:
         return (f"The sales trend is within normal limits: about {_per_year(monthly_change):+.0%} per year "
                 f"({monthly_change:+.1%} per month; the limit is a fall of {abs(limit):.0%} per month).")

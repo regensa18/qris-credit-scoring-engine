@@ -79,6 +79,14 @@ class AssessmentScoring(ScoringConfig):
     best_possible: int      # sum of max_points over applicable rules; the waterfall's scale
 
 
+class SourceFile(BaseModel):
+    """One uploaded file that the assessment is based on (TD-024)."""
+    name: str
+    transactions: int
+    first_date: date
+    last_date: date = Field(description="A file that ends well before the others can look like falling sales.")
+
+
 class Assessment(BaseModel):
     merchant_id: str
     engine: str
@@ -94,6 +102,7 @@ class Assessment(BaseModel):
     rules: list[RuleOutcome]
     scoring: AssessmentScoring
     revenue_facts: RevenueFacts | None   # null when not assessed
+    sources: list[SourceFile]            # the files that could be read, in upload order
 
 
 class ErrorResponse(BaseModel):

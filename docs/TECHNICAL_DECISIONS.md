@@ -501,3 +501,22 @@ A month that is only partly covered can look like a fall, so a client can mark i
 
 **Consequences:** the months are for display only. No rule reads them, so no score changes. Calendar
 months differ from the 30-day "months" of the other figures (TD-020), so they do not match exactly.
+
+## TD-024: One merchant, several payment apps
+
+**Context:** a merchant often takes QRIS through more than one app. Each app sees only its own part:
+when customers move from app A to app B, app A shows a failing shop although total sales are steady.
+
+**Decision:**
+- **`POST /assessments` accepts the `file` field more than once.** `MultiFileInput` parses each file
+  and puts the transactions together before validation. Rules, weights and features are unchanged,
+  so two files give exactly the result of one merged file.
+- **No payment counts twice:** the existing RRN check runs on the combined transactions.
+- Files with different `merchant_id`s are `not_assessed` with a reason. An unreadable file is named.
+- **`sources`** in the response lists each file with its number of transactions and first and last
+  date. An export that ends early would look like falling sales; the engine does not judge that, the
+  client shows the dates.
+
+**Consequences:** a request with one file works as before. Real apps give a merchant different IDs;
+matching those needs an agreed key (e.g. the national merchant ID) and is not solved here. The CLI
+still takes one file.

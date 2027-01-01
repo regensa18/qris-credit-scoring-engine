@@ -170,7 +170,7 @@ venv/bin/uvicorn adapters.http.app:app --reload --port 8000
 |---|---|
 | `GET /api/v1/health` | Liveness: `{"status": "ok", "engine": "rule_based_v1"}` |
 | `GET /api/v1/rules` | Active rules, weights, limits and decision thresholds from `config.json` |
-| `POST /api/v1/assessments` | Assess one merchant: `multipart/form-data` with `file` (CSV), optional `as_of` (`YYYY-MM-DD`, default today), `years_operated`, `location` |
+| `POST /api/v1/assessments` | Assess one merchant: `multipart/form-data` with `file` (CSV; repeat it to combine exports of several payment apps, TD-024), optional `as_of` (`YYYY-MM-DD`, default today), `years_operated`, `location` |
 
 ```bash
 curl -F file=@tests/fixtures/SYN-steady-warung_sembako-UMI-1.csv -F as_of=2025-12-31 \
@@ -343,7 +343,7 @@ merchants, transactions or proprietary schemas.
 - A holiday closure (such as Lebaran) looks the same as any other closure.
 - `recent_activity` is a simple 14-day check, and the closure-detection parameters are defaults
   in the code, not in the config.
-- One merchant per file. The merchant profile is currently a placeholder and no rule uses it.
+- One merchant per file, and the files of one request must carry the same `merchant_id`. The merchant profile is currently a placeholder and no rule uses it.
 - CSV input only.
 - The HTTP API is stateless and has no authentication; it is meant for local demos only.
 

@@ -27,6 +27,14 @@ class ValidationResult:
     merchant_reason_en: str=""
 
 @dataclass
+class SourceFile:
+    """One uploaded export, e.g. from one payment app (TD-024)."""
+    name: str
+    transactions: int
+    first_date: date
+    last_date: date
+
+@dataclass
 class MonthlyRevenue:
     """Sales in one calendar month (TD-023). The first and last month may be partly covered."""
     month: str                       # YYYY-MM
