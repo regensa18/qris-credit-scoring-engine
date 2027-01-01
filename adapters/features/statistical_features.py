@@ -1,6 +1,6 @@
 import pandas as pd
 import numpy as np
-from domain.models import Transaction, Features, RevenueFacts
+from domain.models import Transaction, Features, MonthlyRevenue, RevenueFacts
 
 MAX_REGULAR_CLOSED_WEEKDAYS = 3   # TD-020
 
@@ -198,7 +198,16 @@ class StatisticalFeatureExtractor:
         return total, longest, closed
 
     @staticmethod
-    def revenue_facts(daily: pd.Series) -> RevenueFacts:
+    def monthly_revenue(daily: pd.Series) -> list[MonthlyRevenue]:
+        """Calendar-month totals. `daily` has every day, so a month without sales is a 0, not missing."""
+        return [
+            MonthlyRevenue(month=str(month), revenue=round(float(days.sum()), 2),
+                           days_covered=len(days), days_in_month=month.days_in_month)
+            for month, days in daily.groupby(daily.index.to_period("M"))
+        ]
+
+    @classmethod
+    def revenue_facts(cls, daily: pd.Series) -> RevenueFacts:
         """Rupiah figures from a daily series that already runs to the assessment date."""
         v = daily.to_numpy(dtype=float)
         n = len(v)
@@ -212,6 +221,7 @@ class StatisticalFeatureExtractor:
             avg_month_last_90_days=round(float(last), 2),
             avg_month_first_90_days=round(float(first), 2),
             change_first_to_last_90_days=round(float(last / first - 1), 4) if first > 0 else None,
+            monthly=cls.monthly_revenue(daily),
         )
 
     def extract(self, transactions: list[Transaction], as_of=None) -> Features:
@@ -224,6 +234,7 @@ class StatisticalFeatureExtractor:
         end = daily.index.max()
         if as_of is not None:
             end = max(end, pd.Timestamp(as_of))
+        last_sale = daily.index.max()
         full_index = pd.date_range(daily.index.min(), end, freq="D")
         daily = daily.reindex(full_index, fill_value=0.0)
 
@@ -234,6 +245,8 @@ class StatisticalFeatureExtractor:
         revenue_cv = self.revenue_cv(daily)
         trend = self.trend_slope_daily(daily)
         gap_total, longest_gap = self.gap_stats(daily)
+
+        _, longest_before_silence = self.gap_stats(daily.loc[:last_sale])
 
         runs = self.shock_runs(daily)
 
@@ -268,4 +281,6 @@ class StatisticalFeatureExtractor:
             regular_closed_weekdays=closed_days,
             days_since_last_transaction=days_since_last,
             revenue_facts=self.revenue_facts(daily),
+            last_transaction_date=last_date,
+            longest_gap_before_silence=longest_before_silence,
         )

@@ -1,5 +1,5 @@
 from domain.models import Features, RuleResult
-from adapters.reasoning import messages
+from adapters.reasoning.texts import texts
 
 RULE_NAME = "recent_activity"
 
@@ -9,7 +9,7 @@ def evaluate(features: Features, params: dict) -> RuleResult:
     passed = days <= limit
     return RuleResult(
         rule_name=RULE_NAME, passed=passed, contribution=0,
-        explanation=messages.recent_activity(passed, days, limit),
-        merchant_explanation=messages.recent_activity_merchant(passed, days, limit),
+        **texts("recent_activity", passed, days, limit),
         max_points=0, blocks_approval=not passed,
+        withholds_score=features.sales_stopped_since is not None,
     )

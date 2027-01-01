@@ -1,6 +1,8 @@
 """The whole-result summary in two points of view (TD-017)."""
+from datetime import date
+
 from adapters.reasoning import summary
-from domain.models import RuleResult
+from domain.models import RuleResult, ScoreHold
 
 
 def _rule(name, passed, weight=15):
@@ -47,3 +49,10 @@ def test_not_assessed_falls_back_to_a_generic_merchant_text():
         "merchant": summary.MERCHANT_NOT_ASSESSED,
     }
     assert summary.not_assessed("x", "y")["merchant"] == "y"
+
+
+def test_held_score_names_the_days_and_the_date_but_no_number():
+    s = summary.held(ScoreHold(days_without_sales=82, since=date(2025, 10, 11)), "manual_review")
+    assert s["loan_officer"] == ("Skor ditahan: tidak ada transaksi 82 hari. Penjualan berhenti sejak "
+                                 "11 Oktober. Kategori perlu dicek lebih lanjut.")
+    assert "dari 100" not in s["merchant"] and s["merchant"].endswith(summary.MERCHANT_CLOSING)

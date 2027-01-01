@@ -136,6 +136,15 @@ A file that cannot be assessed returns, for example:
 }
 ```
 
+A business that has stopped selling gets no number either: `score` is `null`, `decision` is
+`manual_review`, and `score_hold` says since when (TD-021). It is `null` for every other merchant.
+
+```json
+"score": null,
+"decision": "manual_review",
+"score_hold": { "days_without_sales": 82, "since": "2025-10-11" }
+```
+
 A `not_assessed` merchant is deliberately not given a low score. A merchant who was never
 assessed is not the same as one assessed and found risky.
 
@@ -161,7 +170,7 @@ venv/bin/uvicorn adapters.http.app:app --reload --port 8000
 |---|---|
 | `GET /api/v1/health` | Liveness: `{"status": "ok", "engine": "rule_based_v1"}` |
 | `GET /api/v1/rules` | Active rules, weights, limits and decision thresholds from `config.json` |
-| `POST /api/v1/assessments` | Assess one merchant: `multipart/form-data` with `file` (CSV), optional `as_of` (`YYYY-MM-DD`, default today), `years_operated`, `location` |
+| `POST /api/v1/assessments` | Assess one merchant: `multipart/form-data` with `file` (CSV; repeat it to combine exports of several payment apps, TD-024), optional `as_of` (`YYYY-MM-DD`, default today), `years_operated`, `location` |
 
 ```bash
 curl -F file=@tests/fixtures/SYN-steady-warung_sembako-UMI-1.csv -F as_of=2025-12-31 \
@@ -173,10 +182,13 @@ under `rules` instead of `explanations`, and adds each rule's `max_points` and
 `blocks_approval`, the `as_of` used and a `scoring` block (`best_possible` and the thresholds)
 so a client can draw how the score was built (TD-015). `revenue_facts` gives sales in rupiah
 counted back from `as_of`, with 30 days as a month: the whole-period average, the last 30 days,
-and the averages of the first and last 90 days with their change (TD-020). It is `null` when the
+and the averages of the first and last 90 days with their change (TD-020), and `monthly`, the total of every calendar month
+including months without sales (TD-023). It is `null` when the
 file is not assessed. A file that cannot be assessed returns
 **200** with `decision: "not_assessed"` and a `reason`; HTTP errors are only for request
 problems: 400 bad `as_of`, 413 over 10 MB, 415 not a CSV, 422 no file (TD-014).
+
+The texts are also sent in English, as `explanation_en`, `summary_en` and `reason_en` (TD-022).
 
 Every explanation in the HTTP response comes in two points of view (TD-017): each rule's
 `explanation` and the top-level `summary` are `{"loan_officer": ..., "merchant": ...}`. The
@@ -331,7 +343,7 @@ merchants, transactions or proprietary schemas.
 - A holiday closure (such as Lebaran) looks the same as any other closure.
 - `recent_activity` is a simple 14-day check, and the closure-detection parameters are defaults
   in the code, not in the config.
-- One merchant per file. The merchant profile is currently a placeholder and no rule uses it.
+- One merchant per file, and the files of one request must carry the same `merchant_id`. The merchant profile is currently a placeholder and no rule uses it.
 - CSV input only.
 - The HTTP API is stateless and has no authentication; it is meant for local demos only.
 

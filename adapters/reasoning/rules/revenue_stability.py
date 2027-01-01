@@ -1,5 +1,5 @@
 from domain.models import Features, RuleResult
-from adapters.reasoning import messages
+from adapters.reasoning.texts import texts
 
 RULE_NAME = "revenue_stability"
 
@@ -12,7 +12,6 @@ def evaluate(features: Features, params: dict) -> RuleResult:
         rule_name=RULE_NAME,
         passed=passed,
         contribution=weight,
-        explanation=messages.revenue_stability(passed, cv, limit),
-        merchant_explanation=messages.revenue_stability_merchant(passed, cv, limit),
+        **texts("revenue_stability", passed, cv, limit),
         max_points=params["weight_if_passed"],
     )

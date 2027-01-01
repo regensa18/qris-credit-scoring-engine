@@ -107,7 +107,7 @@ def test_silence_at_the_end_counts_as_a_gap():
     gap = rule(out, "structural_irregularity_handling")
     assert not gap["passed"]
     assert "82 hari" in gap["explanation"]
-    assert out["score"] < 80                    # no longer a perfect score held back only by a blocker
+    assert out["score"] is None                 # held (TD-021)
     assert out["decision"] == "manual_review"
 
 
@@ -140,4 +140,35 @@ def test_declining_recent_month_is_below_the_average():
 def test_event_based_merchant_fails_gap_rule_with_as_of():
     out = run(EVENT_BASED, as_of=AS_OF)
     assert not rule(out, "structural_irregularity_handling")["passed"]
-    assert out["score"] < 80
+    assert out["score"] == 70 and out["score_hold"] is None     # 38 days is normal for it (TD-021)
+
+
+# --- TD-021: a business that stopped selling gets no score ---
+
+def test_stopped_business_score_is_held():
+    out = run(ENDED, as_of=AS_OF)
+    assert out["score"] is None and out["decision"] == "manual_review"
+    assert out["score_hold"] == {"days_without_sales": 82, "since": "2025-10-11"}
+    trend, shock = rule(out, "trend_direction"), rule(out, "shock_recovery")
+    assert trend["explanation"] == "Tidak dinilai: penjualan berhenti sejak 11 Oktober."
+    assert shock["explanation"] == "Usaha belum terlihat buka kembali, jadi pemulihan belum bisa dinilai."
+    assert not trend["applicable"] and trend["points"] == 0
+    assert not shock["applicable"] and shock["points"] == 0
+
+
+def test_stopped_date_names_the_year_when_assessed_in_a_later_year():
+    out = run(ENDED, as_of=datetime.date(2026, 1, 5))
+    assert "sejak 11 Oktober 2025." in rule(out, "trend_direction")["explanation"]
+
+
+def test_score_is_not_held_up_to_the_limit():
+    last_sale = datetime.date(2025, 10, 10)
+    at_limit = run(ENDED, as_of=last_sale + datetime.timedelta(days=14))
+    assert at_limit["score"] is not None and at_limit["score_hold"] is None
+    over = run(ENDED, as_of=last_sale + datetime.timedelta(days=15))
+    assert over["score"] is None and over["score_hold"]["days_without_sales"] == 15
+
+
+def test_score_is_not_held_without_as_of():
+    out = run(ENDED)
+    assert out["score"] is not None and out["score_hold"] is None

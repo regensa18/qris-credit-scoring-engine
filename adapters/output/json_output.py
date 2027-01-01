@@ -14,6 +14,10 @@ class JsonOutput:
             "engine": ENGINE_NAME,
             "score": result.score,
             "decision": result.decision,
+            "score_hold": {
+                "days_without_sales": result.score_hold.days_without_sales,
+                "since": result.score_hold.since.isoformat(),
+            } if result.score_hold else None,
             "approval_blocked_by": [
                 r.rule_name for r in result.rule_results if r.blocks_approval and not r.passed
             ],
@@ -31,8 +35,9 @@ class JsonOutput:
         }
         return json.dumps(payload, ensure_ascii=False, indent=2)
 
-    def format_not_assessed(self, merchant_id: str, reason: str, merchant_reason: str = "") -> str:
-        # merchant_reason is for the HTTP response only (TD-017); the CLI output is unchanged.
+    def format_not_assessed(self, merchant_id: str, reason: str, merchant_reason: str = "",
+                            reason_en: str = "", merchant_reason_en: str = "") -> str:
+        # The merchant and English reasons are for the HTTP response only (TD-017, TD-022).
         payload = {
             "merchant_id": merchant_id,
             "engine": ENGINE_NAME,

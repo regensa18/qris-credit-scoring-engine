@@ -30,6 +30,8 @@ synthetic data as a stand-in for real merchant transactions.
 ## Scope
 
 ### In scope
+- Combining the exports of several payment apps for one merchant into one assessment (HTTP API only,
+  TD-024).
 - Accepting a CSV of QRIS transaction history for **one merchant per file** (matching the
   canonical schema from the synthetic data generator sub-project), plus an **assessment date**
   (`as_of`, default today in the CLI). A minimal merchant profile exists in the data model but
@@ -98,7 +100,7 @@ synthetic data as a stand-in for real merchant transactions.
   caught by the gap rule alone.
 - `recent_activity` is a blunt 14-day check, and shock-detection parameters are defaults in
   code rather than config.
-- One merchant per file; the merchant profile is a placeholder.
+- One merchant per file; files with different merchant IDs are not matched to one business. The merchant profile is a placeholder.
 
 ## Non-goals
 

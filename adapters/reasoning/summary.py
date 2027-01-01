@@ -3,7 +3,8 @@
 The per-rule texts live in `messages.py`; this module only puts the result as a whole into words.
 Both points of view are Bahasa Indonesia. The merchant text never promises or refuses credit.
 """
-from domain.models import RuleResult
+from adapters.reasoning.messages import stopped_date
+from domain.models import RuleResult, ScoreHold
 
 # How the loan officer names each rule.
 RULE_TITLES = {
@@ -75,6 +76,18 @@ def build(score: int, decision: str, results: list[RuleResult], scale_max: int =
     merchant += " " + MERCHANT_CLOSING
 
     return {"loan_officer": officer, "merchant": merchant}
+
+
+def held(hold: ScoreHold, decision: str) -> dict:
+    """The business stopped selling, so there is no score to report (TD-021)."""
+    days, since = hold.days_without_sales, stopped_date(hold.since, hold.days_without_sales)
+    label = DECISION_LABELS.get(decision, decision)
+    return {
+        "loan_officer": (f"Skor ditahan: tidak ada transaksi {days} hari. Penjualan berhenti sejak {since}. "
+                         f"{label[0].upper()}{label[1:]}."),
+        "merchant": (f"Usaha Anda belum diberi skor karena belum ada penjualan lewat QRIS sejak {since}. "
+                     f"Petugas perlu memastikan apakah usaha Anda masih berjalan. {MERCHANT_CLOSING}"),
+    }
 
 
 def not_assessed(reason: str, merchant_reason: str = "") -> dict:

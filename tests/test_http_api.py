@@ -44,6 +44,8 @@ def test_steady_merchant_is_eligible():
         rule["max_points"] for rule in body["rules"] if rule["applicable"])
     facts = body["revenue_facts"]
     assert facts["period_days"] == 365 and facts["last_30_days"] > 0
+    assert len(facts["monthly"]) == 12
+    assert facts["monthly"][0]["month"] == "2025-01" and facts["monthly"][0]["days_covered"] == 31
 
 
 def test_declining_merchant_is_not_eligible():
@@ -124,13 +126,19 @@ def test_every_explanation_has_both_points_of_view():
     for fixture in ("SYN-steady-warung_sembako-UMI-1.csv", "SYN-declining-photocopy_shop-UMI-4.csv"):
         body = assess(fixture).json()
         _assert_two_povs(body["summary"])
+        _assert_two_povs(body["summary_en"])
+        assert body["reason_en"] is None
         for rule in body["rules"]:
             _assert_two_povs(rule["explanation"])
+            _assert_two_povs(rule["explanation_en"])
+            assert rule["explanation_en"] != rule["explanation"]
 
 
 def test_not_assessed_summary_uses_the_validators_plain_reason():
     body = assess("fixture_short.csv").json()
     assert body["summary"]["loan_officer"] == body["reason"]
+    assert body["summary_en"]["loan_officer"] == body["reason_en"] != body["reason"]
+    assert "QRIS transactions so far" in body["summary_en"]["merchant"]
     assert "Anda" in body["summary"]["merchant"]
     assert body["summary"]["merchant"] != body["reason"]
 
@@ -139,3 +147,65 @@ def test_unparseable_csv_gets_the_generic_merchant_text():
     from adapters.reasoning.summary import MERCHANT_NOT_ASSESSED
     r = client.post("/api/v1/assessments", files={"file": ("x.csv", b"foo,bar\n1,2\n", "text/csv")})
     assert r.json()["summary"]["merchant"] == MERCHANT_NOT_ASSESSED
+
+
+def test_stopped_business_has_a_held_score():
+    body = assess("SYN-seasonal-fried_chicken_5_days_shock.csv").json()
+    assert body["score"] is None and body["decision"] == "manual_review" and body["reason"] is None
+    assert body["score_hold"] == {"days_without_sales": 82, "since": "2025-10-11"}
+    assert body["summary"]["loan_officer"].startswith("Skor ditahan: tidak ada transaksi 82 hari.")
+    assert "11 Oktober" in body["summary"]["merchant"]
+    assert body["revenue_facts"]["last_30_days"] == 0
+
+
+# --- several files, e.g. one per payment app (TD-024) ---
+def split(name: str, n: int = 2) -> list[bytes]:
+    """A fixture dealt out over n files, each with the header."""
+    header, *rows = (FIXTURES / name).read_text(encoding="utf-8").splitlines()
+    return ["\n".join([header, *rows[i::n]]).encode() for i in range(n)]
+
+
+def assess_files(*contents: bytes, as_of="2025-12-31"):
+    files = [("file", (f"app-{i}.csv", c, "text/csv")) for i, c in enumerate(contents, start=1)]
+    return client.post("/api/v1/assessments", files=files, data={"as_of": as_of})
+
+
+def test_two_files_give_the_same_result_as_one():
+    name = "SYN-declining-photocopy_shop-UMI-4.csv"
+    one, two = assess(name).json(), assess_files(*split(name)).json()
+    sources = two.pop("sources")
+    assert [s["name"] for s in sources] == ["app-1.csv", "app-2.csv"]
+    assert sources[0]["first_date"] == "2025-01-01" and sources[1]["last_date"] == "2025-12-31"
+    assert sum(s["transactions"] for s in sources) == one.pop("sources")[0]["transactions"]
+    assert two == one
+
+
+def test_a_payment_in_two_files_is_not_counted_twice():
+    a, b = split("SYN-steady-warung_sembako-UMI-1.csv")
+    first_payment = a.splitlines()[1]
+    body = assess_files(a, b + b"\n" + first_payment).json()
+    assert body["decision"] == "not_assessed"
+    assert "RRN" in body["reason"]
+    assert len(body["sources"]) == 2
+
+
+def test_files_of_different_merchants_are_refused():
+    body = assess_files(split("SYN-steady-warung_sembako-UMI-1.csv")[0],
+                        split("SYN-declining-photocopy_shop-UMI-4.csv")[0]).json()
+    assert body["decision"] == "not_assessed"
+    assert "bukan milik usaha yang sama" in body["reason"]
+    assert "different merchants" in body["reason_en"]
+
+
+def test_an_unreadable_file_is_named():
+    body = assess_files(split("SYN-steady-warung_sembako-UMI-1.csv")[0], b"foo,bar\n1,2\n").json()
+    assert body["decision"] == "not_assessed"
+    assert body["reason"].startswith("File app-2.csv: ")
+    assert body["reason_en"].startswith("File app-2.csv: ")
+
+
+def test_size_limit_counts_all_files(monkeypatch):
+    a, b = split("SYN-steady-warung_sembako-UMI-1.csv")
+    monkeypatch.setattr("adapters.http.settings.MAX_UPLOAD_BYTES", len(a) + 10)
+    assert assess_files(a).status_code == 200
+    assert assess_files(a, b).status_code == 413

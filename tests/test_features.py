@@ -203,6 +203,21 @@ def test_revenue_facts_known_values():
 def test_revenue_facts_change_is_none_without_early_sales():
     assert f.revenue_facts(_series([0] * 90 + [50] * 90)).change_first_to_last_90_days is None
 
+def test_monthly_revenue_includes_partial_and_empty_months():
+    # 2025-11-20 to 2026-02-10: sales of 10 a day, except none in January.
+    days = pd.date_range("2025-11-20", "2026-02-10", freq="D")
+    daily = pd.Series([0.0 if d.month == 1 else 10.0 for d in days], index=days)
+    months = f.revenue_facts(daily).monthly
+    assert [(m.month, m.revenue, m.days_covered, m.days_in_month) for m in months] == [
+        ("2025-11", 110, 11, 30), ("2025-12", 310, 31, 31), ("2026-01", 0, 31, 31), ("2026-02", 100, 10, 28)]
+
+def test_monthly_revenue_adds_up_to_all_sales_and_runs_to_as_of():
+    transactions, _ = _load(NONE)   # last sale 10 October
+    feats = StatisticalFeatureExtractor().extract(transactions, as_of=pd.Timestamp("2025-12-31").date())
+    months = feats.revenue_facts.monthly
+    assert len(months) == 12 and [m.revenue for m in months[-2:]] == [0, 0]
+    assert sum(m.revenue for m in months) == approx(sum(t.amount for t in transactions), abs=0.1)
+
 def test_series_runs_to_as_of():
     transactions, _ = _load(NONE)
     feats = StatisticalFeatureExtractor().extract(transactions, as_of=pd.Timestamp("2025-12-31").date())
@@ -220,3 +235,11 @@ def test_event_based_merchant_has_gaps_up_to_as_of():
     feats = StatisticalFeatureExtractor().extract(transactions, as_of=pd.Timestamp("2025-12-31").date())
     assert feats.regular_closed_weekdays == []
     assert feats.unexplained_gap_days > 0.5 * feats.total_days_span
+
+def test_longest_earlier_gap_leaves_out_the_silence_at_the_end():
+    as_of = pd.Timestamp("2025-12-31").date()
+    ended, _ = _load(NONE)
+    feats = StatisticalFeatureExtractor().extract(ended, as_of=as_of)
+    assert feats.longest_gap_before_silence == 0 and str(feats.last_transaction_date) == "2025-10-10"
+    events, _ = CsvInput().parse("tests/fixtures/SYN-event_based-bazaar_vendor-UMI-7.csv")
+    assert StatisticalFeatureExtractor().extract(events, as_of=as_of).longest_gap_before_silence == 139

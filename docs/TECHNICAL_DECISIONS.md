@@ -443,3 +443,80 @@ file to start all three.
 - An `as_of` far after the data (the HTTP default is today) now also fails continuity, not only
   `recent_activity`. That is intended: old data says nothing about the business today.
 - The weights are still hand-set (TD-005); a BPR officer should review -30 and the 3-day cap.
+
+
+## TD-021: No score for a business that has stopped selling
+
+**Context:** after TD-020 the closed warung (last sale 10 October, assessed 31 December) still
+scored 70, above the open but declining photocopy shop (55). Its page contradicted itself: the
+trend was "within normal limits" (+15) beside a 92% fall, because the slope only sees days with
+sales, and "no temporary closure detected" stood beside an 82-day gap, because a closure is only
+recognised once the business reopens.
+
+**Decision:**
+- **Stopped** means silent for more than `recent_activity.max_days_without_sales` (14) **and**
+  for longer than any earlier gap of the same business. The second condition protects merchants
+  that only sell at events: the bazaar vendor is silent for 38 days but once went 139 days
+  between sales, so it keeps its score (70) and its warning.
+- **The score is held:** `score` is null, `decision` is `manual_review`, and the new `score_hold`
+  gives `days_without_sales` and `since` (the first day without sales). It is not `not_assessed`
+  (TD-004): the data is sufficient, and the officer still gets the rules and `revenue_facts`.
+- **`trend_direction` and `shock_recovery` do not apply** to a stopped business and say why, even
+  if an earlier closure did recover. The continuity rule counts the whole silence as one gap, so
+  weekly closing days cannot hide it.
+- The reasoning engine decides this (`RuleResult.withholds_score`); `assess.py` only obeys it.
+
+**Consequences:**
+- Amends TD-010 and TD-020: a silence can now remove the score, not only cap the category. Between
+  the 14-day limit and the longest earlier gap, the TD-010 behaviour is unchanged.
+- Clients must accept a null `score` with a decision other than `not_assessed`.
+- Demo data: only the closed merchant changes (70 -> held).
+- A business that closed for a long time once must be silent for longer than that before it counts
+  as stopped. Until then only the required check warns the officer.
+
+## TD-022: Explanations in English as well
+
+**Context:** the front end has an English mode, but the engine's own texts stayed in Bahasa
+Indonesia, so an English reader could not read the explanations.
+
+**Decision:**
+- **The HTTP response adds `explanation_en` per rule, `summary_en` and `reason_en`**, with the same
+  shape as the Indonesian fields. Both languages are always sent, so switching language needs no
+  second request and the engine stays stateless.
+- `messages_en.py` and `summary_en.py` have the same functions as `messages.py` and `summary.py`;
+  `texts.py` fills all four versions of a finding. Tests check that the functions match, that both
+  languages give the same percentages and tips, and that no Indonesian is left in the English.
+- CSV and validation errors carry an English reason too.
+
+**Consequences:** the change only adds fields, so existing clients keep working. The CLI output stays
+in Bahasa Indonesia (TD-009). A new or changed text must be written in both files.
+
+## TD-023: Sales per calendar month in the response
+
+**Context:** the officer should see a fall in sales at a glance. `revenue_facts` had only averages.
+
+**Decision:** `revenue_facts.monthly` lists every calendar month from the first transaction to
+`as_of`: total sales, `days_covered` and `days_in_month`. Months without sales are included as 0.
+A month that is only partly covered can look like a fall, so a client can mark it.
+
+**Consequences:** the months are for display only. No rule reads them, so no score changes. Calendar
+months differ from the 30-day "months" of the other figures (TD-020), so they do not match exactly.
+
+## TD-024: One merchant, several payment apps
+
+**Context:** a merchant often takes QRIS through more than one app. Each app sees only its own part:
+when customers move from app A to app B, app A shows a failing shop although total sales are steady.
+
+**Decision:**
+- **`POST /assessments` accepts the `file` field more than once.** `MultiFileInput` parses each file
+  and puts the transactions together before validation. Rules, weights and features are unchanged,
+  so two files give exactly the result of one merged file.
+- **No payment counts twice:** the existing RRN check runs on the combined transactions.
+- Files with different `merchant_id`s are `not_assessed` with a reason. An unreadable file is named.
+- **`sources`** in the response lists each file with its number of transactions and first and last
+  date. An export that ends early would look like falling sales; the engine does not judge that, the
+  client shows the dates.
+
+**Consequences:** a request with one file works as before. Real apps give a merchant different IDs;
+matching those needs an agreed key (e.g. the national merchant ID) and is not solved here. The CLI
+still takes one file.
